@@ -67,6 +67,10 @@ def main():
     for e in ['edit','filter','read','userdata','write']:
         check_same(f'examples/pyexample_{e}mcpl',
                    f'tests/data/pyexamples/pyexample_{e}mcpl')
+    #(the outputs on the MCNP page of the website, checked by a private test):
+    for e in ['ssw2mcpl','mcpltool','mcpl2ssw','mcpl2ssw_s4']:
+        check_same(f'doc/source/ssw_outputs/{e}.txt',
+                   f'tests/data/sswoutputs/{e}.txt')
 
 if __name__=='__main__':
     main()

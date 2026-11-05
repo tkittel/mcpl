@@ -1,0 +1,39 @@
+$ mcpltool newfile.mcpl.gz
+Opened MCPL file newfile.mcpl.gz:
+
+  Basic info
+    Format             : MCPL-3
+    No. of particles   : 2000
+    Header storage     : 1095 bytes
+    Data storage       : 144000 bytes
+
+  Custom meta data
+    Source             : "MCNPX"
+    Number of comments : 4
+          -> comment 0 : "SSW file from MCNPX converted with ssw2mcpl"
+          -> comment 1 : "SSW metadata: [kods='mcnpx', vers='2.7.0', title='Example to write mcpl from mcnp5,mcnp6 and mcnpx']"
+          -> comment 2 : "The userflags in this file are the surface IDs found in the SSW file"
+          -> comment 3 : "stat:sum:ssw_np1:                    1000"
+    Number of blobs    : 1
+          -> 747 bytes of data with key "mcnp_input_deck"
+
+  Particle data format
+    User flags         : yes
+    Polarisation info  : no
+    Fixed part. type   : no
+    Fixed part. weight : no
+    FP precision       : double
+    Endianness         : little
+    Storage            : 72 bytes/particle
+
+index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]      weight  userflags
+    0        2112         250        1050           0           0           1           0           0  5.7379e-05           1 0x00000004
+    1        2112         250        1500           0           0           1           0           0  8.1853e-05           1 0x00000005
+    2        2112         250        1050           0           0           1           0           0  5.7379e-05           1 0x00000004
+    3        2112         250        1500           0           0           1           0           0  8.1853e-05           1 0x00000005
+    4        2112         250        1050           0           0           1           0           0  5.7379e-05           1 0x00000004
+    5        2112         250        1500           0           0           1           0           0  8.1853e-05           1 0x00000005
+    6        2112         250        1050           0           0           1           0           0  5.7379e-05           1 0x00000004
+    7        2112         250        1500           0           0           1           0           0  8.1853e-05           1 0x00000005
+    8        2112         250        1050           0           0           1           0           0  5.7379e-05           1 0x00000004
+    9        2112         250        1500           0           0           1           0           0  8.1853e-05           1 0x00000005

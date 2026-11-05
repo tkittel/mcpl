@@ -1,0 +1,15 @@
+$ mcpl2ssw -s4 example.mcpl refsswfile.w newfile.w
+Opened MCPL file produced with "G4MCPLWriter [G4MCPLWriter]" (contains 1006 particles)
+Opening reference SSW file:
+ssw_open_file: Opened file "refsswfile.w":
+ssw_open_file:    File layout detected : MCNP6
+ssw_open_file:    Code ID fields : "mcnp" / "6"
+ssw_open_file:    Title field : "Example to write mcpl from mcnp5,mcnp6 and mcnpx"
+ssw_open_file:    Source statistics (histories):        1000
+ssw_open_file:    Particles in file            :        2000
+ssw_open_file:    Number of surfaces           :           2
+ssw_open_file:    Histories at surfaces        :        1000
+Creating output SSW file.
+Initiating particle conversion loop.
+Ending particle conversion loop.
+Created newfile.w with 1006 particles (nrss) and 1006 histories (np1).

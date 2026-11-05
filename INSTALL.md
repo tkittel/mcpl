@@ -28,9 +28,8 @@ installed in a similar manner):
 pip install mcpl
 ```
 
-The `mcpl` Python package only needs `numpy`. To also install matplotlib,
-which is needed for plots in windows and in .pdf, .png, or .svg files, use the
-extra `[plot]` (or `[all]`), for instance:
+The `mcpl` package only needs NumPy. For GUI plots, add the extra `[plot]`, and
+for the terminal viewer on Windows, add `[curses]` (`[all]` includes both):
 
 ```
 pip install "mcpl[plot]"
@@ -41,26 +40,89 @@ pip install "mcpl[plot]"
 
 
 
+
 Building from source (experts)
 ==============================
 
-Advanced users might wish to build MCPL code from the sources in the upstream
-repository (https://github.com/mctools/mcpl). This is considered an
-expert-only procedure, but it *is* based on standard tools such as CMake and
-`pyproject.toml` so should hopefully be somewhat straight forward. A brief
-high-level description will be given in the following, but feel free to reach
-out and ask questions on https://github.com/mctools/mcpl/discussions in case
-something is not clear, or if you run into issues.
+MCPL can be built from the sources in the repository
+(https://github.com/mctools/mcpl) with standard tools, CMake and
+`pyproject.toml`. If something is unclear, or you run into problems, please
+ask on https://github.com/mctools/mcpl/discussions.
 
-Note that to avoid potential conflicts, it is highly recommended that you
-uninstall any existing MCPL packages from your environment before performing
-manual installations! If you are in a conda environment, you should ensure that
-only the conda-forge channel is enabled, and that the following packages are
-also installed into the conda environment: `c-compiler`, `cmake`, and `make`
-(unix only), `zlib`, `numpy`, `pip`, and `python`.
+To avoid conflicts, first uninstall any existing MCPL packages from your
+environment. In a conda environment, only enable the conda-forge channel, and
+install the packages `c-compiler`, `cmake`, `make` (Unix only), `zlib`,
+`numpy`, `pip`, and `python`.
 
-Note that the CTests defined in `tests/` are only meant to be invoked by running
-CMake on the root of the source repository, while actual packages with code is
-meant to be build by running CMake on the `mcpl_xxx/` directory in
-question. There is for various reasons (mostly lack of manpower) no support for
-running CTests directly on a `mcpl_xxx/` subdirectory.
+The repository contains one directory for each package: `mcpl_core`
+(`mcpl-core`: the C library, header files, and `mcpl-config`),
+`mcpl_python` (`mcpl-python`: the `mcpl` Python module and `mcpltool`),
+`mcpl_extra` (`mcpl-extra`: the converters for MCNP and PHITS), and
+`mcpl_metapkg` (`mcpl`: a package which only depends on `mcpl-core` and
+`mcpl-python`).
+
+
+
+
+pip
+---
+
+From the root of a clone of the repository, the Python packages can be built
+and installed with `pip` (Python 3.9 or later):
+
+```
+pip install ./mcpl_core ./mcpl_python ./mcpl_metapkg
+```
+
+The `mcpl-extra` package must be built against the `mcpl-core` package
+installed above, which requires the build dependencies to be installed first,
+and the build isolation of `pip` to be disabled:
+
+```
+pip install scikit-build-core
+pip install --no-build-isolation ./mcpl_extra
+```
+
+
+
+
+CMake
+-----
+
+The `mcpl_core` and `mcpl_extra` directories can also be built and installed
+as regular CMake projects (needing CMake 3.21 or later, 3.27 on Windows, a C
+compiler, and zlib), here into the directory `/path/to/install`:
+
+```
+cmake -S mcpl_core -B build_core -DCMAKE_INSTALL_PREFIX=/path/to/install
+cmake --build build_core
+cmake --install build_core
+cmake -S mcpl_extra -B build_extra -DCMAKE_INSTALL_PREFIX=/path/to/install \
+      -DCMAKE_PREFIX_PATH=/path/to/install
+cmake --build build_extra
+cmake --install build_extra
+```
+
+The `mcpl-config` command in `/path/to/install/bin` provides information about
+the installation (e.g. `mcpl-config --show libdir`), and downstream CMake
+projects can use the installation with `find_package(MCPL)` (see the
+`examples/downstream_cmake` directory).
+
+
+
+
+Running the tests
+-----------------
+
+The tests in `tests/` are run with CMake on the root of the repository (not on
+the `mcpl_xxx/` directories, which are only for building the packages):
+
+```
+cmake -S . -B build_tests -DMCPL_ENABLE_TESTING=ON
+cmake --build build_tests
+ctest --test-dir build_tests
+```
+
+Developers can also use the `devel/bin/mcpldevtool` command (e.g.
+`mcpldevtool cmake` to build and run the tests, and `mcpldevtool check` for
+static code checks).

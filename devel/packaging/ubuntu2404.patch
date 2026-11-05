@@ -1,11 +1,17 @@
 Description: Build with the older Python build tools of Ubuntu 24.04
- Lower setuptools requirement.
+ Lower setuptools requirement, and the license as a table instead of an
+ SPDX expression (which needs setuptools 77).
 Forwarded: not-needed
 
 --- a/mcpl_python/pyproject.toml
 +++ b/mcpl_python/pyproject.toml
 @@ -22,3 +22,3 @@
  [build-system]
--requires = ["setuptools>=75.3.2"]
+-requires = ["setuptools>=77.0.1"]
 +requires = ["setuptools>=68.1"]
  build-backend = "setuptools.build_meta"
+@@ -34,3 +34,3 @@
+ readme = "README.md"
+-license = "Apache-2.0"
++license = {text = "Apache-2.0"}
+ authors = [

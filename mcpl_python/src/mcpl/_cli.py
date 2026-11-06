@@ -43,6 +43,8 @@ from ._reader import MCPLFile
 _usage = """
   PROGNAME [options] FILE                  Show the header and particles
   PROGNAME -S [options] FILE               Summary of the particles
+  PROGNAME -w [options] FILE               View the particles in the GUI viewer
+  PROGNAME -t [options] FILE               View the particles in the terminal viewer
   PROGNAME -H HIST [options] FILE [...]    Histogram in a window
   PROGNAME -t -H HIST [options] FILE [...] Histogram in the terminal
   PROGNAME -x [options] FILE OUT.mcpl.gz   Extract particles
@@ -71,6 +73,7 @@ Common options:
   -d             Dry run: do everything except writing files.
 
 Examples:
+  PROGNAME -w file.mcpl.gz
   PROGNAME -H "ekin/MeV;logx;display_edit=pdgcode==neutron" file.mcpl.gz
   PROGNAME -x -e "pdgcode == neutron" file.mcpl.gz neutrons.mcpl.gz
   PROGNAME -S file.mcpl.gz
@@ -98,6 +101,16 @@ Showing particles:
   -j, --justhead   Show just the header.
   -n, --nohead     Show the particles without the header.
   -bKEY            Write the blob stored under KEY to standard output.
+
+Viewer (-w, --window or -t, --terminal):
+  Shows an overview and plots of the particles of a file, in the GUI viewer
+  with -w (which needs Tk and matplotlib), or in the terminal viewer with -t.
+  -s, -l, and -e can be changed in the viewer, plots can be added, changed,
+  and removed, and the particles can be written to a new file (press h for
+  help).
+  STATE            Start in a state of the viewer, given as an argument with
+                   the file: a .json file, as saved in the viewer (press v),
+                   or its text ({...}), as printed when the viewer is closed.
 
 Histogram (-H, --hist HIST):
   HIST is an expression with options, e.g.
@@ -212,14 +225,14 @@ _flag_opts = { '--stats' : '-S', '--extract' : '-x', '--merge' : '-m',
                '--full-help' : None,
                '--allow-overwrite' : None,
                '--hist-help' : None, '--traceback' : None,
-               '--terminal' : '-t' }
+               '--window' : '-w', '--terminal' : '-t' }
 #Options which take a value, by long name (with short name, if any):
 _value_opts = { '--edit' : '-e', '--hist' : '-H', '--output' : '-o',
                 '--color' : None, '--code' : None }
 #Options of earlier versions, which are removed:
 _removed_opts = {
     '--pdf' : 'use -H HIST -o FILE.pdf',
-    '--gui' : 'use -H HIST',
+    '--gui' : 'use -w',
 }
 
 #Examples of values starting with "-" (see Parser.error):
@@ -230,6 +243,9 @@ _old_extract = '-e takes an edit expression (to extract particles, use -x)'
 def _old_pick( value ):
     example = f'pdgcode == {value}' if re.fullmatch(r'[-+]?[0-9]+',value) else 'pdgcode == neutron'
     return f'-p is not an option (use -e, e.g. -e "{example}")'
+
+def _is_state( arg ):
+    return arg.endswith('.json') or arg.lstrip().startswith('{')
 
 def _parser():
     import argparse
@@ -321,12 +337,16 @@ def _app_mcpltool(progname,args):
         sys.exit(0)
 
     #The options as flags (set of long names), values (dict by long name), -l,
-    #-s, and -b:
+    #-s, and -b, and the state of the viewer (given with the files):
     if opts['-p'] is not None:
         _bad(_old_pick(opts['-p']))
     flags = { n for n in _flag_opts if opts[n] }
     values = { n : opts[n] for n in _value_opts if opts[n] is not None }
     opt_limit, opt_skip, opt_blobkey = opts['-l'], opts['-s'], opts['-b']
+    states = [ f for f in filelist if _is_state(f) ]
+    filelist = [ f for f in filelist if not _is_state(f) ]
+    if len(states) > 1:
+        _bad("only one viewer state can be given")
 
     if '--help' in flags:
         _print_help(progname)
@@ -347,9 +367,11 @@ def _app_mcpltool(progname,args):
                           '--forcemerge','--repair','--text','--version')
               if m in flags ]
     modenames = { 'dump' : 'when showing particles', '--stats' : '-S',
-                  '--window' : '-H', '--terminal' : '-t', '--extract' : '-x',
+                  '--window' : '-w', '--terminal' : '-t', '--extract' : '-x',
                   '--merge' : '-m', '--forcemerge' : '--forcemerge', '--repair' : '-r',
                   '--text' : '--text', '--version' : '-v' }
+    if '--hist' in values and not opts['--window']:
+        modenames['--window'] = '-H'#(the window of a histogram, without -w)
     if len(modes) > 1:
         _bad(f"{modenames[modes[0]]} and {modenames[modes[1]]} can not be used"
             " together")
@@ -357,6 +379,9 @@ def _app_mcpltool(progname,args):
     def allowed(optname, okmodes, given, hint = '', msg = None):
         if given and mode not in okmodes:
             others = [ modenames[m] for m in okmodes if m != 'dump' ]
+            if '--window' in okmodes and optname != '-H':
+                #(-H HIST shows a histogram instead of the viewer of -w or -t):
+                others.insert(others.index('-t')+1,'-H')
             w = f"with {_listed(others,'or')}" if others else ''
             if 'dump' in okmodes:
                 w = modenames['dump'] + ( f', or {w}' if w else '' )
@@ -397,10 +422,12 @@ def _app_mcpltool(progname,args):
                                  and not ( mode in histmodes and '--output' in values ) ):
         _bad("--allow-overwrite can only be used with -m (not with --inplace),"
             " --forcemerge, -x, --text, -o, or --create-examples")
-    #(-t only chooses where a histogram of -H is shown):
+    #(-w and -t show the viewer, unless a histogram is given with -H):
     hist = values.get('--hist')
-    if mode in histmodes and hist is None:
-        _bad(f"{modenames[mode]} requires -H HIST (to write particles as text, use --text)")
+    viewer = mode in histmodes and hist is None
+    state = states[0] if states else None
+    if state is not None and ( not viewer or hist is not None ):
+        _bad("a viewer state (.json or {...}) can only be given with -w or -t, and not with -H")
     if mode == '--terminal' and '--output' in values:
         _bad("-o and -t can not be used together")
     opt_dryrun = '--dry-run' in flags
@@ -461,6 +488,11 @@ def _app_mcpltool(progname,args):
         _mcpltool_extract(*filelist,opt_limit,opt_skip,edit,opt_nocomment,opt_dryrun,
                           allow_overwrite = opt_allow_overwrite)
         _mcpltool_dryrun_note(opt_dryrun)
+        sys.exit(0)
+
+    if viewer:
+        _mcpltool_view(progname,filelist,state,opt_skip,opt_limit,values,
+                       mode == '--terminal',opt_dryrun,_bad)
         sys.exit(0)
 
     if mode in histmodes:
@@ -600,6 +632,30 @@ def _mcpltool_merge(filelist, opt_forcemerge, opt_inplace, opt_keepuserflags,
                           dry_run=dry_run)
     if out is not None:
         _mcpltool_close(out)
+
+def _mcpltool_view(progname, filelist, state, skip, limit, values, terminal,
+                   dry_run, bad):
+    from ._viewer import Viewer, _run_viewer
+    from ._viewer_output import _as_state
+    from ._viewer_ui import closing_text
+    if not filelist:
+        bad("no input file specified")
+    if len(filelist) > 1:
+        bad(f"the viewer shows one file ({'-t' if terminal else '-w'} without -H"
+            " can only be used with one file)")
+    #(a state which is not valid is a problem of the command line, unlike
+    #problems of the file):
+    try:
+        state = None if state is None else _as_state(state)
+    except MCPLError as e:
+        bad(str(e))
+    _check_inputs(filelist)
+    v = Viewer(filelist[0],skip=skip or 0,limit=limit,
+               edit=values.get('--edit'),
+               state=state,dry_run=dry_run,progname=progname)
+    _run_viewer(v,terminal,values.get('--color'),
+                hint='Use -t for the terminal viewer.')
+    print(closing_text(v,'-t' if terminal else '-w'))
 
 def _is_traceback_option( arg ):
     names = [ *_flag_opts, *_value_opts ]

@@ -322,7 +322,7 @@ histogram 'x/cm;range=1:2:3' {}: The range must be given as range=LOW:HIGH with 
 histogram 'x/cm : y/cm;bins=5,0' {}: Histogram option "bins" must be a positive integer (or two for 2D histograms, like bins=50,40), in "x/cm : y/cm;bins=5,0"
 histogram 'x/cm : y/cm;xrange=1:0' {}: The xrange must be given as xrange=LOW:HIGH with LOW < HIGH (with units if the expression has units, as in xrange=0cm:10cm), in "x/cm : y/cm;xrange=1:0"
 histogram 'x/cm : y/cm;yrange=a' {}: The yrange must be given as yrange=LOW:HIGH with LOW < HIGH (with units if the expression has units, as in yrange=0cm:10cm), in "x/cm : y/cm;yrange=a"
-plot_stats: plot_stats is no longer available: use mcpl.histogram(FILE,EXPR).plot() for plots of the particles
+plot_stats: plot_stats is no longer available: use mcpl.view(FILE) for an interactive overview of a file, or mcpl.histogram(FILE,EXPR).plot() for single plots
 Hist1D 'x/cm' [-10.0, -5.0, 0.0, 5.0, 10.0] [94.0, 252.0, 294.0, 90.0] as numpy: True
 edges of 'x;range=-0.1m:0.1m;bins=2': [-10.0, 0.0, 10.0]
 edges of 'ekin;bins=2': [0.001393448794260621, 3.6812002244636215, 9724.9609375]
@@ -722,7 +722,7 @@ mcpltool --pdf example.mcpl: exit code 2
    | mcpltool: error: --pdf is not an option (use -H HIST -o FILE.pdf)
 mcpltool --gui example.mcpl: exit code 2
    | usage: mcpltool [options] FILE ...  (see mcpltool -h)
-   | mcpltool: error: --gui is not an option (use -H HIST)
+   | mcpltool: error: --gui is not an option (use -w)
 mcpltool --select x > 0 example.mcpl: exit code 2
    | usage: mcpltool [options] FILE ...  (see mcpltool -h)
    | mcpltool: error: unrecognized arguments: --select
@@ -743,14 +743,26 @@ mcpltool --text example.mcpl: exit code 2
    | mcpltool: error: must specify both input and output files with --text
 mcpltool --text example.mcpl hist.txt: exit code 1
    | mcpltool: The output file "hist.txt" already exists
-mcpltool -t example.mcpl: exit code 2
+mcpltool -t example.mcpl: exit code 1
+   | mcpltool: The terminal viewer needs a terminal (its input and output can not be redirected)
+mcpltool -w example.mcpl -o x.pdf: exit code 2
    | usage: mcpltool [options] FILE ...  (see mcpltool -h)
-   | mcpltool: error: -t requires -H HIST (to write particles as text, use --text)
+   | mcpltool: error: -o can only be used with -H HIST
 mcpltool -t example.mcpl example.mcpl: exit code 2
    | usage: mcpltool [options] FILE ...  (see mcpltool -h)
-   | mcpltool: error: -t requires -H HIST (to write particles as text, use --text)
-mcpltool -H x/cm example.mcpl: exit code 1
-   | mcpltool: Plots can not be shown in a window here (is there no display?). Use -t to show the histogram in the terminal.
+   | mcpltool: error: the viewer shows one file (-t without -H can only be used with one file)
+mcpltool -w example.mcpl x/cm: exit code 2
+   | usage: mcpltool [options] FILE ...  (see mcpltool -h)
+   | mcpltool: error: the viewer shows one file (-w without -H can only be used with one file)
+mcpltool -wx/cm example.mcpl: exit code 2
+   | usage: mcpltool [options] FILE ...  (see mcpltool -h)
+   | mcpltool: error: unrecognized arguments: -/cm
+mcpltool -H x/cm example.mcpl s.json: exit code 2
+   | usage: mcpltool [options] FILE ...  (see mcpltool -h)
+   | mcpltool: error: a viewer state (.json or {...}) can only be given with -w or -t, and not with -H
+mcpltool -t {} s.json example.mcpl: exit code 2
+   | usage: mcpltool [options] FILE ...  (see mcpltool -h)
+   | mcpltool: error: only one viewer state can be given
 mcpltool -B test example.mcpl: exit code 2
    | usage: mcpltool [options] FILE ...  (see mcpltool -h)
    | mcpltool: error: unrecognized arguments: -B

@@ -37,17 +37,17 @@ def _check_setting( when ):
     return when
 
 def _ncolors( when = 'auto', stream = None ):
+    return _depth() if _use_colors(when,lambda : _is_terminal(stream)) else 0
+
+def _use_colors( when, is_terminal ):
     _check_setting(when)
-    if when == 'never':
-        return 0
-    if when == 'auto':
-        env = os.environ
-        if env.get('NO_COLOR'):
-            return 0
-        if not env.get('FORCE_COLOR') and ( env.get('TERM') == 'dumb'
-                                            or not _is_terminal(stream) ):
-            return 0
-    return _depth()
+    if when != 'auto':
+        return when == 'always'
+    env = os.environ
+    if env.get('NO_COLOR'):
+        return False
+    return bool( env.get('FORCE_COLOR') ) or ( env.get('TERM') != 'dumb'
+                                                and is_terminal() )
 
 def _is_terminal( stream ):
     stream = sys.stdout if stream is None else stream

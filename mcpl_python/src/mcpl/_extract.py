@@ -34,13 +34,21 @@ def _shell_arg( expression ):
     #characters which are special inside double quotes are not allowed)
     return f'"{expression}"'
 
-def _option_arg( text ):
+def _option_arg( text, hist = False ):
     #A first statement or expression starting with "-" is put in parentheses,
     #as it would otherwise be taken as an option:
     if text.startswith('-'):
         first, sep, rest = text.partition(';')
-        text = f'({first.strip()})' + sep + rest
+        if hist:
+            first, colon, others = first.partition(':')
+            rest = ( f' : {others.strip()}' if colon else '' ) + sep + rest
+        else:
+            rest = sep + rest
+        text = f'({first.strip()})' + rest
     return _shell_arg(text)
+
+def _shell_path( filename ):
+    return _shell_arg(filename) if ' ' in filename else filename
 
 def _range_options( skip, limit, edit ):
     opts = ( [ f'-l{limit}' ] if limit else [] ) + ( [ f'-s{skip}' ] if skip else [] )

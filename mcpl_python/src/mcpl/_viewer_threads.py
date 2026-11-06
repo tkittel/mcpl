@@ -1,0 +1,117 @@
+
+################################################################################
+##                                                                            ##
+##  This file is part of MCPL (see https://mctools.github.io/mcpl/)           ##
+##                                                                            ##
+##  Copyright 2015-2026 MCPL developers.                                      ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+#The threads of the viewers (reading and writing files, and the like).
+#Windows and plots are only used in the main thread, which polls the
+#threads; threads only work with MCPL data (checked by pyviewerthreads).
+
+__all__ = []
+
+import pathlib
+import threading
+import types
+
+#The modules whose functions threads run, and whose objects they get:
+worker_modules = ( '_viewer_threads', '_viewer_reading', '_guiviewer_align',
+                   '_viewer_output', '_expressions' )
+
+_package = __name__.rpartition('.')[0]
+
+def _module_ok( name ):
+    pkg, _, mod = ( name or '' ).rpartition('.')
+    return pkg == _package and mod in worker_modules
+
+def _check_function( fct ):
+    if isinstance(fct,types.MethodType):
+        if not _module_ok(type(fct.__self__).__module__):
+            raise TypeError(f'Threads do not get methods of {type(fct.__self__).__name__}'
+                            ' objects (see _viewer_threads)')
+        fct = fct.__func__
+    if not isinstance(fct,types.FunctionType):
+        raise TypeError(f'Threads only run functions, not {fct!r} (see _viewer_threads)')
+    if fct.__closure__ or '<' in fct.__qualname__:
+        raise TypeError(f'Threads do not run lambdas or functions made in other functions'
+                        f' ({fct.__qualname__}, see _viewer_threads)')
+    if not _module_ok(fct.__module__):
+        raise TypeError(f'Threads do not run functions of {fct.__module__}'
+                        ' (see _viewer_threads)')
+
+def _check_argument( arg ):
+    if arg is None or isinstance(arg,(bool,int,float,str,bytes,pathlib.PurePath)):
+        return
+    if isinstance(arg,(tuple,list,frozenset)):
+        for a in arg:
+            _check_argument(a)
+        return
+    if isinstance(arg,( types.FunctionType, types.MethodType, types.BuiltinFunctionType,
+                        types.BuiltinMethodType )):
+        _check_function(arg)
+        return
+    t = type(arg)
+    if t.__module__ == 'numpy' or t.__module__.startswith('numpy.'):
+        if getattr(arg,'dtype',None) is not None and arg.dtype.hasobject:
+            raise TypeError('Threads do not get numpy arrays of objects (see _viewer_threads)')
+        return
+    if not _module_ok(t.__module__):
+        raise TypeError(f'Threads do not get {t.__name__} objects (see _viewer_threads)')
+
+def start( fct, *args ):
+    #The only place starting threads. They only run functions of the
+    #worker_modules, and get no lambdas, closures, methods of other modules,
+    #or arguments which are not plain values or objects of the worker_modules.
+    _check_function(fct)
+    for a in args:
+        _check_argument(a)
+    thread = threading.Thread( target = _run, args = ( fct, args ), daemon = True )
+    thread.start()
+    return thread
+
+def _run( fct, args ):
+    try:
+        fct(*args)
+    finally:
+        for a in args:
+            if isinstance(a,Mailbox):
+                a._done.set()
+
+class Mailbox:
+    def __init__( self ):
+        self._lock, self._items = threading.Lock(), []
+        self._stop, self._done = threading.Event(), threading.Event()
+
+    def put( self, item ):
+        with self._lock:
+            self._items.append(item)
+
+    def take( self ):
+        with self._lock:
+            items, self._items = self._items, []
+        return items
+
+    def stop( self ):
+        self._stop.set()
+
+    def stopped( self ):
+        return self._stop.is_set()
+
+    @property
+    def done( self ):
+        return self._done.is_set()

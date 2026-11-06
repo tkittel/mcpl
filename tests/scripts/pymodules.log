@@ -1,9 +1,9 @@
 Modules of the mcpl package and their imports from the package (in parentheses: only inside functions, in brackets: by name):
-  __init__             <- _blocks, _common, _messages, _reader, [_ascii], [_cli], [_expressions], [_fileops], [_histogram], [_stats], [_statsum], [_writer], [constants]
+  __init__             <- _blocks, _common, _messages, _reader, [_ascii], [_cli], [_expressions], [_fileops], [_histogram], [_stats], [_statsum], [_viewer], [_writer], [constants]
   __main__             <- _cli
   _ascii               <- _reader, (_common)
   _blocks              <- _common, _numpy, (_physics)
-  _cli                 <- _common, _messages, _reader, (_ascii), (_clistats), (_examples), (_expressions), (_exprhelp), (_extract), (_fileops), (_histfill), (_histstring), (_writer)
+  _cli                 <- _common, _messages, _reader, (_ascii), (_clistats), (_examples), (_expressions), (_exprhelp), (_extract), (_fileops), (_histfill), (_histstring), (_viewer), (_viewer_output), (_viewer_ui), (_writer)
   _clistats            <- _common, _reader, (_histfigures), (_histfill), (_plotregistry), (_stats)
   _common              <- -
   _examples            <- _common, _messages, _numpy, (_writer)
@@ -29,6 +29,17 @@ Modules of the mcpl package and their imports from the package (in parentheses: 
   _extract             <- _messages, _reader, _writer, (_expressions)
   _figures             <- -
   _fileops             <- _common, _messages, _reader, _statsum, _writer
+  _guiviewer           <- _common, _viewer_stdviews, _viewer_ui, (_exprhelp), (_guiviewer_figure), (_guiviewer_thumbnails), (_histstring), (_particles)
+  _guiviewer_align     <- _common, _numpy, (_exprrotation), (_exprunits), (_viewer_output)
+  _guiviewer_compose   <- _common, (_expr_ast), (_expr_eval), (_expr_str2ast), (_expr_vocab), (_expressions), (_exprunits), (_guiviewer_align), (_particles), (_viewer_stdviews), (_viewer_ui)
+  _guiviewer_figure    <- _plotbackend_mpl, _viewer_overviews
+  _guiviewer_thumbnails <- _numpy, (_figures), (_viewer_overviews)
+  _guiviewertk         <- _guiviewer, _guiviewertk_base, _guiviewertk_cards, _guiviewertk_compose, _guiviewertk_controls, _guiviewertk_windows, _viewer_ui, (_common), (_guiviewer_figure), (_logo), (_messages)
+  _guiviewertk_base    <- _viewer_ui
+  _guiviewertk_cards   <- _guiviewertk_base, _viewer_ui
+  _guiviewertk_compose <- _guiviewertk_base, _guiviewertk_windows, _viewer_ui, (_guiviewer_align), (_guiviewer_compose), (_viewer_threads)
+  _guiviewertk_controls <- _guiviewertk_base, _viewer_ui
+  _guiviewertk_windows <- _guiviewertk_base, _viewer_ui, (_exprhelp), (_viewer_code), (_viewer_output), (_viewer_threads)
   _helptext            <- -
   _histfigures         <- _figures, _histfill, _histstring, _numpy
   _histfill            <- _common, _expr_eval, _expressions, _exprplot, _exprunits, _histstring, _numpy, _particles, _reader
@@ -51,16 +62,29 @@ Modules of the mcpl package and their imports from the package (in parentheses: 
   _stats               <- _common, _messages, _numpy, _physics, _reader
   _statsum             <- _common
   _termcolor           <- _common
+  _termviewer          <- _viewer_ui
+  _termviewercurses    <- _common, _termviewer, _viewer_ui, (_guiviewertk), (_plotbackend_text), (_plotregistry), (_termcolor)
   _userdata            <- _common, _numpy
+  _viewer              <- _common, _histstring, _viewer_groups, _viewer_output, _viewer_overviews, _viewer_reading, _viewer_stdviews, _viewer_ui, (_expr_ast), (_expr_str2ast), (_expressions), (_exprhelp), (_guiviewertk), (_plotregistry), (_reader), (_termviewercurses), (_userdata)
+  _viewer_code         <- (_expressions), (_extract)
+  _viewer_groups       <- _viewer_overviews, _viewer_stdviews, (_expressions), (_histstring), (_particles)
+  _viewer_output       <- _common, _viewer_groups, _viewer_stdviews, _viewer_ui, (_expr_str2ast), (_extract), (_messages), (_reader), (_viewer_code), (_writer)
+  _viewer_overviews    <- _figures, (_histstring), (_numpy)
+  _viewer_reading      <- _common, _viewer_ui, (_expr_vocab), (_figures), (_histfigures), (_histfill), (_histstring), (_numpy), (_reader), (_viewer_overviews), (_viewer_threads)
+  _viewer_stdviews     <- -
+  _viewer_threads      <- -
+  _viewer_ui           <- _helptext, _viewer_stdviews, (_common), (_particles)
   _writer              <- _blocks, _common, _messages, _numpy, _reader, _records, (_expressions), (_statsum), (_userdata)
   constants            <- -
   mcpl                 <- _ascii, _blocks, _cli, _common, _reader, _stats, _statsum
 The imports have no cycles.
 numpy is imported by: _numpy
-matplotlib is imported by: _plotbackend_mpl
+matplotlib is imported by: _guiviewer_figure, _guiviewer_thumbnails, _guiviewertk, _plotbackend_mpl
+tkinter is imported by: _guiviewertk, _guiviewertk_base
 scipp is imported by: _scipp
-matplotlib, scipp are only imported inside functions
-mcpl.__all__ has 32 names, provided by:
+curses is imported by: _termviewercurses
+matplotlib, scipp, curses are only imported inside functions
+mcpl.__all__ has 33 names, provided by:
   _ascii               : convert2ascii
   _blocks              : MCPLParticle, MCPLParticleBlock
   _cli                 : app_mcpltool, app_pymcpltool
@@ -72,4 +96,5 @@ mcpl.__all__ has 32 names, provided by:
   _reader              : MCPLFile, dump_file
   _stats               : collect_stats, dump_stats, plot_stats
   _statsum             : encode_stat_sum, is_valid_stat_sum_key
+  _viewer              : view
   _writer              : MCPLOutFile, gzip_file

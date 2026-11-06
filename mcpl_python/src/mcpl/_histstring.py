@@ -192,6 +192,9 @@ def _display_by( o ):
         return value
     return 'pdgcode' if len(o['exprs']) != 2 and o['bar'] is False else None
 
+def _display_by_choice( o ):
+    by, default = _display_by(o), _display_by(dict(o,display_by = None))
+    return None if by == default else by or 'single'
 
 def _check_display_edit( value, text = None ):
     from ._expressions import ParticleEdit
@@ -269,7 +272,6 @@ def _check_range( rng, vals, name ):
     raise MCPLError(f'The {name} of "{vals.expression_original}" ({_dimstr(vals.dim)}) has'
                     f' other units ({_dimstr(rng.dim)})')
 
-
 def _hist_parts( text ):
     parts = [ e.strip() for e in text.split(';') ]
     opts = []
@@ -285,3 +287,21 @@ def _hist_parts( text ):
 def _hist_exprs( text ):
     return [ e.strip() for e in _hist_parts(text)[0].split(':') ]
 
+def _hist_join( exprs, opts ):
+    return ';'.join( [ exprs ] + [ n if v is None else f'{n}={v}' for n, v in opts ] )
+
+def _hist_set_option( text, name, value ):
+    exprs, opts = _hist_parts(text)
+    new = None if value is None else ( name, None if value is True else value )
+    out, done = [], False
+    for n, v in opts:
+        if n == name:
+            if new is not None and not done:
+                out.append(new)
+            done = True
+        else:
+            out.append( ( n, v ) )
+    if not done and new is not None:
+        last = len(out) - ( bool(out) and out[-1][0] == 'display_edit' )
+        out.insert(last,new)
+    return _hist_join(exprs,out)

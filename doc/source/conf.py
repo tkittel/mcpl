@@ -56,7 +56,7 @@ nitpicky = True
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.intersphinx',
-    'sphinx_toolbox.sidebar_links',
+    #'sphinx_toolbox.sidebar_links',
     'sphinx_toolbox.github',
     'sphinx_toolbox.collapse',
     'breathe',
@@ -160,16 +160,19 @@ def _plaintext_docstring( app, what, name, obj, options, lines ):
 # reorganised. The build fails if a page is added, removed, or renamed without
 # updating the list below, or if a section has no such label.
 
-_page_keys = [ 'index', 'get', 'get_source', 'news', 'file_contents', 'usage',
-               'usage_cmdline', 'usage_c', 'usage_cpp', 'usage_python',
-               'usage_python_advanced', 'usage_expressions', 'hooks',
+_page_keys = [ 'index', 'get', 'get_source', 'news', 'file_contents', 'api', 'devel',
+               'python',
+               'usage_cmdline', 'viewers', 'usage_c', 'usage_cpp', 'usage_python',
+               'usage_python_advanced', 'usage_python_editing_headers',
+               'usage_expressions', 'hooks',
                'hooks_geant4', 'hooks_mcstas', 'hooks_mcxtrace',
                'hooks_mcnp', 'hooks_phits', 'hooks_others', 'format',
                'format_statsum', 'cmdline', 'c_api', 'python_api', 'cpp_api',
                'about',
                'contact', 'license' ]
-#Files which are only included in other pages:
-_included_files = [ 'cite' ]
+#Files which are only included in other pages (.rst files, the .inc files are
+#not pages anyway):
+_included_files = []
 
 def _check_page_keys( app ):
     found = { f.stem for f in _docsrc.glob('*.rst') } - set(_included_files)
@@ -516,6 +519,10 @@ _cmdline_examples = [
     ( 'text', 'mcpltool --text example.mcpl out.txt', False ),
 ]
 
+#The mcpltool command, run like the installed command (with that program name):
+_mcpltool_cmd = [ sys.executable, '-c', 'import sys;sys.argv[0]="mcpltool";'
+                  + 'from mcpl._cli import main;main()' ]
+
 def _cmdline_examples_outputs():
     """Run the commands of _cmdline_examples, and write each (non-hidden)
     command and its output to cmdline_<name>.txt in the autogen directory.
@@ -550,9 +557,7 @@ def _cmdline_examples_outputs():
     shutil.rmtree( workdir, ignore_errors = True )
     workdir.mkdir( parents = True )
     shutil.copy( example, workdir / 'example.mcpl' )
-    #(run like the installed mcpltool command, with that program name):
-    code = 'import sys;sys.argv[0]="mcpltool";from mcpl._cli import main;main()'
-    tool = [ sys.executable, '-c', code ]
+    tool = _mcpltool_cmd
     for name, cmd, hidden in _cmdline_examples:
         args = shlex.split(cmd)
         assert args[0] == 'mcpltool'
@@ -571,6 +576,63 @@ def _cmdline_examples_outputs():
     stamp.write_text('done\n')
 
 _cmdline_examples_outputs()
+
+def _extra_outputs():
+    """Build mcpl_core and mcpl_extra (with the converters for MCNP and PHITS)
+    with CMake, and write the outputs of the converter commands shown on the
+    pages of the converters to the autogen directory. Only rerun when their
+    sources, the example file, or this file changed."""
+    import shutil
+    example = _reporoot / 'examples' / 'example.mcpl'
+    sources = [ example, pathlib.Path(__file__) ]
+    for d in ( 'mcpl_core', 'mcpl_extra' ):
+        sources += [ f for f in ( _reporoot / d ).rglob('*') if f.is_file() ]
+    workdir = _autogendir / 'extra'
+    stamp = workdir / 'done.txt'
+    if ( stamp.is_file() and stamp.stat().st_mtime
+         > max( f.stat().st_mtime for f in sources ) ):
+        return
+    shutil.rmtree( workdir, ignore_errors = True )
+    inst = workdir / 'install'
+    for pkg in ( 'mcpl_core', 'mcpl_extra' ):
+        bld = workdir / 'build' / pkg
+        for cmd in ( [ 'cmake', '-S', _reporoot / pkg, '-B', bld,
+                       '-DCMAKE_BUILD_TYPE=Release',
+                       f'-DCMAKE_INSTALL_PREFIX={inst}',
+                       f'-DCMAKE_PREFIX_PATH={inst}' ],
+                     [ 'cmake', '--build', bld, '--parallel' ],
+                     [ 'cmake', '--install', bld ] ):
+            p = subprocess.run( [ str(e) for e in cmd ], capture_output = True,
+                                check = False )
+            if p.returncode != 0:
+                raise RuntimeError(f'Command failed: {cmd}\n'
+                                   f'{p.stdout.decode()}{p.stderr.decode()}')
+    libdir = subprocess.run( [ str( inst / 'bin' / 'mcpl-config' ),
+                               '--show', 'libdir' ], capture_output = True,
+                             check = True ).stdout.decode().strip()
+    env = {}
+    for var in ( 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH' ):
+        env[var] = os.pathsep.join( [ libdir ] + [ e for e in
+                                                   [os.environ.get(var)] if e ] )
+    rundir = workdir / 'run'
+    rundir.mkdir()
+    shutil.copy( example, rundir / 'example.mcpl' )
+    for name, cmd in ( ( 'ssw2mcpl_help', 'ssw2mcpl --help' ),
+                       ( 'mcpl2ssw_help', 'mcpl2ssw --help' ),
+                       ( 'phits2mcpl_help', 'phits2mcpl --help' ),
+                       ( 'mcpl2phits_help', 'mcpl2phits --help' ),
+                       ( 'mcpl2phits', 'mcpl2phits example.mcpl phits.dmp' ),
+                       ( 'phits2mcpl', 'phits2mcpl phits.dmp newfile.mcpl.gz' ),
+                       ( 'phits_inspect', 'mcpltool newfile.mcpl.gz' ) ):
+        args = cmd.split()
+        args = ( _mcpltool_cmd if args[0] == 'mcpltool'
+                 else [ str( inst / 'bin' / args[0] ) ] ) + args[1:]
+        _cmd_output( f'extra/{name}.txt', args, cwd = rundir, extra_env = env )
+        out = _autogendir / 'extra' / f'{name}.txt'
+        out.write_text( f'$ {cmd}\n' + out.read_text() )
+    stamp.write_text('done\n')
+
+_extra_outputs()
 
 # -- Options for HTML output ---------------------------------------------------
 

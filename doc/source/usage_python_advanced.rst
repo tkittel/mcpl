@@ -2,15 +2,20 @@
 Advanced usage of MCPL from Python
 **********************************
 
-This page describes the ``mcpl`` Python module in more detail than the :doc:`basic
-usage <usage_python>` page, which also describes how to read MCPL
-files. Most of the functionality described here is available since MCPL release
-3.0.0.
+This page describes the ``mcpl`` Python module in more detail than the
+:doc:`basic usage <usage_python>` page, which also describes how to read MCPL
+files. Most of the functionality described here is available since MCPL
+release 3.0.0.
 
 The ``mcpl`` module is implemented in pure Python, using
 `NumPy <http://www.numpy.org/>`__ to efficiently process blocks of particles.
 When writing files, it produces exactly the same files as the
 :doc:`C/C++ <usage_c>` interface.
+
+.. toctree::
+   :hidden:
+
+   Editing headers <usage_python_editing_headers>
 
 .. _usage_python_advanced-creating-mcpl-files:
 
@@ -50,18 +55,16 @@ The particle fields have the same names as when reading files: ``position`` (or
 ``weight``, ``pdgcode``, and ``userflags``. Each field can be given as an array
 with one value per particle, or as a single value used for all particles in the
 block. Fields which are not given are set to zero, except that the direction
-must always be specified (as a unit vector). Note that the file is closed
-automatically at the end of the ``with`` block, otherwise one must call
-``close()`` when done.
+must always be specified (as a unit vector). The file is closed at the end of
+the ``with`` block (without one, call ``close()``).
 
 .. _usage_python_advanced-adding-single-particles:
 
 Adding single particles
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Particles can also be added one at a time, with the same field names. They are
-internally collected and written in blocks, so this is also reasonably
-efficient:
+Particles can also be added one at a time, with the same field names (they are
+written in blocks, so this is also reasonably fast):
 
 .. code:: python
 
@@ -161,11 +164,12 @@ Copying, filtering, or converting existing files
 Blocks of particles read with ``MCPLFile`` can be passed directly to
 ``add_particles``, in which case the particle data is transferred exactly. The
 whole header of an existing file, including its settings, can be copied with
-``transfer_metadata`` (as in the next section). To change the settings, parts
-of the header can instead be copied individually. For instance, the following
-copies a file while changing its settings to use double precision and to drop
-polarisation information (any binary blobs and stat:sum entries are not copied
-here, but could be with ``hdr_add_data`` and ``hdr_add_stat_sum``):
+``transfer_metadata`` (as in the next section), and then changed as described in
+:doc:`Editing headers <usage_python_editing_headers>`. Parts of the header can
+also be copied individually. For instance, the following copies a file while
+changing its settings to use double precision and to drop polarisation
+information (any binary blobs and stat:sum entries are not copied here, but
+could be with ``hdr_add_data`` and ``hdr_add_stat_sum``):
 
 .. code:: python
 
@@ -216,11 +220,10 @@ giving all neutrons a wavelength of 1.8 Aa:
                            ux = -n.uy, uy = n.ux,
                            wavelength = 1.8 )
 
-Wavelengths can also be read with ``p.wavelength`` or ``block.wavelength``,
-which gives an error for particles which are not neutrons or gammas (so those
-must be selected first, e.g. with ``block[block.pdgcode == 2112]``), or which
-have zero kinetic energy. The conversions between kinetic energies and
-wavelengths use relativistic kinematics for neutrons, and the CODATA 2022
+Wavelengths can also be read with ``p.wavelength`` or ``block.wavelength``, for
+neutrons and gammas with kinetic energies above zero (so select those first, as
+in ``block[block.pdgcode == 2112]``). The conversions between kinetic energies
+and wavelengths use relativistic kinematics for neutrons, and the CODATA 2022
 values of the physical constants, which are available in the ``mcpl.constants``
 module.
 
@@ -243,18 +246,17 @@ The syntax of these expressions, which can also be used to make histograms
 own <usage_expressions>`. The same expressions can be used with
 ``mcpltool`` on the :doc:`command line <usage_cmdline>`.
 
-More complete examples can be found in
-`pyexample_filtermcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_filtermcpl>`__
-and
-`pyexample_editmcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_editmcpl>`__,
+More complete examples can be found in `pyexample_filtermcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_filtermcpl>`__ and
+`pyexample_editmcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_editmcpl>`__,
 which also shows how a file can be split into several files.
 
-Note that if particles are selected based on anything else than their own
-properties (for instance, if only the first half of the file is copied), the
-values of any :doc:`stat:sum <format_statsum>` entries should be scaled
-accordingly, with ``fout.hdr_scale_stat_sums(...)`` (see the
-:doc:`C/C++ <usage_c>` interface for details). For a file opened with the
-``skip`` and ``limit`` parameters, ``stat_sum_sliced`` gives the values which
+If particles are selected by anything else than their own properties (for
+instance, if only the first half of the file is copied), the values of any
+:doc:`stat:sum <format_statsum>` entries should be scaled accordingly, with
+``fout.hdr_scale_stat_sums(...)``. For a file opened with the ``skip`` and
+``limit`` parameters, ``stat_sum_sliced`` gives the values which
 ``mcpltool --extract`` writes for the particles read.
 
 .. _usage_python_advanced-per-particle-userdata:
@@ -293,16 +295,16 @@ field, here a temperature (with the unit K) and a volume identifier:
                         "volume" : np.arange(n) } )
 
 Fields can have a unit, made of ``cm``, ``MeV``, ``ms``, ``K``, and ``deg`` (see
-the :ref:`format <format-mcpl-4-per-particle-userdata>`), which is shown with the layout and used
-in expressions (as in ``userdata.temp > 300K``). Fields left out of the
-dictionary are zero (so ``userdata = {}`` gives
-particles with all userdata bytes zero), and the values of integer fields must
-be integers within the range of their type. In files with userdata, the
-``userdata`` argument is required for ``add_particles`` and ``add_particle``,
-except when the particles are passed as blocks read from a file with the same
-userdata layout, whose userdata is then transferred (or replaced if the
-argument is given). Array fields like ``tags:uint8[3]`` are given with one row
-per particle, i.e. with shape ``(n,3)``.
+the :ref:`format <format-mcpl-4-per-particle-userdata>`), which is shown with
+the layout and used in expressions (as in ``userdata.temp > 300K``). Fields left
+out of the dictionary are zero (so ``userdata = {}`` gives particles with all
+userdata bytes zero), and the values of integer fields must be integers within
+the range of their type. In files with userdata, the ``userdata`` argument is
+required for ``add_particles`` and ``add_particle``, except when the particles
+are passed as blocks read from a file with the same userdata layout, whose
+userdata is then transferred (or replaced if the argument is given). Array
+fields like ``tags:uint8[3]`` are given with one row per particle, i.e. with
+shape ``(n,3)``.
 
 When reading files, the layout is available as ``userdata_layout`` (``None``
 for files without userdata), and the userdata of a block of particles is a
@@ -325,7 +327,8 @@ read from the file, so it costs nothing unless used:
 Merging files requires identical userdata layouts (forced merges discard the
 userdata unless all files have the same layout), and ``mcpltool`` keeps the
 userdata when extracting particles. A complete example is found in the file
-`pyexample_userdatamcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_userdatamcpl>`__.
+`pyexample_userdatamcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_userdatamcpl>`__.
 
 .. _usage_python_advanced-statistics-and-plots:
 
@@ -378,8 +381,8 @@ The ``mcpl`` module also provides the file-level operations of the
 |                                            | processes                            |
 +--------------------------------------------+--------------------------------------+
 
-Note that ``merge_files`` and ``forcemerge_files`` return the new file as an
-open ``MCPLOutFile``, so it must be closed:
+``merge_files`` and ``forcemerge_files`` return the new file as an open
+``MCPLOutFile``, which must be closed:
 
 .. code:: python
 
@@ -406,8 +409,8 @@ the ``MCPL:`` and ``MCPL WARNING:`` prefixes), by calling
    mcpl.use_logging()
    logging.basicConfig( level = logging.INFO )
 
-Note that everything is available directly in the ``mcpl`` module after
-``import mcpl``. Older code using the ``mcpl.mcpl`` submodule (e.g.
+Everything is available directly in the ``mcpl`` module after ``import mcpl``.
+Older code using the ``mcpl.mcpl`` submodule (e.g.
 ``import mcpl.mcpl`` and ``mcpl.mcpl.MCPLFile``) still works, but gives
 deprecation warnings since MCPL release 3.0.0.
 
@@ -416,13 +419,15 @@ deprecation warnings since MCPL release 3.0.0.
 Where to find more documentation
 --------------------------------
 
-All classes and functions are described in the :doc:`API
-reference <python_api>`, and with Python's integrated ``help()``
-functionality (see the :ref:`basic
-usage <usage_python-where-to-find-more-documentation>` page), and
-the :doc:`expressions <usage_expressions>` page describes how particles
-can be filtered, changed, and plotted. More complete examples can be found in
-`pyexample_writemcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_writemcpl>`__,
-`pyexample_filtermcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_filtermcpl>`__,
-and
-`pyexample_editmcpl <https://github.com/mctools/mcpl/blob/main/examples/pyexample_editmcpl>`__.
+All classes and functions are described in the :doc:`API reference <python_api>`
+(and by Python's ``help()``), and the :doc:`expressions <usage_expressions>`
+page describes how particles can be filtered, changed, and plotted. More
+complete examples can be found in `pyexample_writemcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_writemcpl>`__,
+`pyexample_filtermcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_filtermcpl>`__,
+and `pyexample_editmcpl
+<https://github.com/mctools/mcpl/blob/main/examples/pyexample_editmcpl>`__. How
+to change the header of a file when copying it (e.g. to remove its stat:sum
+entries, or to reduce it to single precision) is described in :doc:`Editing
+headers <usage_python_editing_headers>`.

@@ -17,6 +17,11 @@ applications. The MCPL software provides APIs for C, C++, and Python, and
 command-line tools for inspecting and modifying files, along with converters
 and plugins for several popular simulation packages.
 
+.. note::
+
+   This is the new Sphinx-based MCPL website, which is still in
+   development. The current MCPL website is at https://mctools.github.io/mcpl/.
+
 .. include:: cite.inc
 
 .. container:: mcplnews

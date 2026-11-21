@@ -54,6 +54,8 @@ dependencies = {
     '_expr_ast'         : (  ),
     '_expr_ast2astnorm' : ( '_expr_ast', '_expr_vocab', '_exprunits', '_particles' ),
     '_expr_ast2str'     : ( '_expr_ast', ),
+    '_expr_astcheck'    : ( '_common', '_expr_ast', '_expr_ast2str', '_expr_vocab', '_exprunits', '_particles' ),
+    '_expr_eval'        : ( '_common', '_expr_ast', '_expr_ast2str', '_expr_ints', '_expr_vocab', '_exprrotation', '_exprunits', '_numpy', '_particles', '_physics' ),
     '_expr_ints'        : ( '_expr_vocab', '_numpy' ),
     '_expr_str2ast'     : ( '_common', '_expr_ast', '_exprunits', '_particles' ),
     '_expr_vocab'       : ( '_common', '_expr_ast', '_exprunits', '_particles', '_physics', '_userdata' ),

@@ -1,0 +1,814 @@
+
+################################################################################
+##                                                                            ##
+##  This file is part of MCPL (see https://mctools.github.io/mcpl/)           ##
+##                                                                            ##
+##  Copyright 2015-2026 MCPL developers.                                      ##
+##                                                                            ##
+##  Licensed under the Apache License, Version 2.0 (the "License");           ##
+##  you may not use this file except in compliance with the License.          ##
+##  You may obtain a copy of the License at                                   ##
+##                                                                            ##
+##      http://www.apache.org/licenses/LICENSE-2.0                            ##
+##                                                                            ##
+##  Unless required by applicable law or agreed to in writing, software       ##
+##  distributed under the License is distributed on an "AS IS" BASIS,         ##
+##  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  ##
+##  See the License for the specific language governing permissions and       ##
+##  limitations under the License.                                            ##
+##                                                                            ##
+################################################################################
+
+#Evaluation of checked particle expressions with numpy, on blocks of
+#particles. Units and types are checked here, also on blocks without
+#particles (_EmptyBlock), which is how expressions are checked before use.
+
+__all__ = []
+
+from ._common import MCPLError
+from ._expr_ast import (
+    Assign,
+    Binary,
+    Call,
+    Compare,
+    Float,
+    In,
+    Int,
+    Logical,
+    Name,
+    Part,
+    Particle,
+    Quantity,
+    Unary,
+    Unit,
+    Userdata,
+    Value,
+    Vector,
+)
+from ._expr_ast2str import _expr_ast2str
+from ._expr_ints import (
+    _ctype,
+    _int_abs,
+    _int_arith,
+    _int_array,
+    _int_bitwise,
+    _int_field_values,
+    _int_mod,
+    _int_negate,
+    _int_operands,
+    _is_int,
+    _np_types,
+)
+from ._expr_vocab import (
+    _assignable,
+    _expr_constants,
+    _expr_field_dims,
+    _expr_unit_hints,
+    _expr_vectors,
+    _expr_wl_unit,
+    _functions_int,
+    _functions_nodim,
+    _functions_toint,
+    _functions_vector,
+    _int_field_types,
+    _is_filter,
+    _is_square,
+    _rotated_vectors,
+    _rotation_matrix_args,
+    _rotation_matrix_usage,
+    _rotation_planes,
+    _userdata_field,
+)
+from ._exprrotation import _exact_cos_sin, _rotation_matrix
+from ._exprunits import (
+    _dim_E,
+    _dim_L,
+    _dim_none,
+    _dim_unknown,
+    _expr_units,
+    _quantity_value,
+    _unit_size,
+)
+from ._numpy import np, np_isin_few
+from ._particles import _particle_names, _wavelength_pdgcodes
+from ._physics import ekin_from_wavelength, wavelength_from_ekin
+
+#The numpy functions of the functions of _expr_vocab:
+_np_functions = { 'exp' : np.exp, 'log' : np.log, 'log10' : np.log10,
+                  'sin' : np.sin, 'cos' : np.cos, 'tan' : np.tan,
+                  'asin' : np.arcsin, 'acos' : np.arccos, 'atan' : np.arctan,
+                  'round' : np.rint, 'floor' : np.floor, 'ceil' : np.ceil,
+                  'abs' : np.abs, 'min' : np.minimum, 'max' : np.maximum }
+
+def _angle_highres( a, b ):
+    #Precise also for small angles (unlike acos of the dot product). Formula
+    #from page 47 of "How Futile are Mindless Assessments of Roundoff in
+    #Floating-Point Computation?" by W. Kahan (2006).
+    a = [ np.asarray(c,dtype=np.float64) for c in a ]
+    b = [ np.asarray(c,dtype=np.float64) for c in b ]
+    na = np.sqrt( a[0]*a[0] + a[1]*a[1] + a[2]*a[2] )
+    nb = np.sqrt( b[0]*b[0] + b[1]*b[1] + b[2]*b[2] )
+    ua = [ c / na for c in a ]
+    ub = [ c / nb for c in b ]
+    dmag = np.sqrt( sum( ( x - y )**2 for x, y in zip(ua,ub) ) )
+    smag = np.sqrt( sum( ( x + y )**2 for x, y in zip(ua,ub) ) )
+    return 2.0 * np.arctan2(dmag,smag)
+
+class _Q:
+    #d: powers of (length, energy, time, temperature), or None without units.
+    #zero marks a plain 0, which fits any units. Integers have the C types after
+    #the integer promotions (int32, uint32, int64, or uint64).
+    __slots__ = ('d','v','zero')
+    def __init__( self, v, d = None, zero = False ):
+        self.v, self.d = v, ( None if d == _dim_none else d )
+        self.zero = zero
+
+class _V:
+    __slots__ = ('c',)
+    def __init__( self, c ):
+        self.c = list(c)
+    @property
+    def d( self ):
+        return next( ( q.d for q in self.c if not q.zero ), None )
+    def describe( self ):
+        return f'a {len(self.c)}D vector' + ( f' with units of {_dimstr(self.d)}'
+                                              if self.d not in ( None, _dim_unknown ) else '' )
+
+def _dimstr( d ):
+    if d is None:
+        return 'value without units'
+    assert d != _dim_unknown#(messages are only given once the units are known)
+    res = []
+    for n, e in zip(('length','energy','time','temperature'),d):
+        if e:
+            res.append( n if e == 1 else f'{n}^{e}' )
+    return '*'.join(res)
+
+
+def _unit_hint( d ):
+    u = _expr_unit_hints.get(d)
+    return f' (add units, e.g. 2{u})' if u else ''
+
+#The descriptions of the binary operators, for messages:
+_op_what = { '+' : 'Addition', '-' : 'Subtraction', '*' : 'Multiplication',
+             '/' : 'Division', '//' : 'Integer division', '^' : 'Raising to a power' }
+_compare_fcts = { '==' : np.equal, '!=' : np.not_equal, '<' : np.less,
+                  '<=' : np.less_equal, '>' : np.greater, '>=' : np.greater_equal }
+
+class _ExprEvaluator:
+    def __init__( self, block, expr ):
+        self._block = block
+        self._expr = expr
+        self._cache = {}
+        #(the keys of the values in _cache which are all finite, see _cached):
+        self._all_finite = set()
+        #Values of variables and modified fields (in edits):
+        self.state = {}
+        #Particles for which the current part of the expression is used (None
+        #for all), e.g. only those for which the left side of and is true:
+        self.active = None
+        #The positions in the block of the particles kept by the filters of
+        #edit expressions (None for all, see keep):
+        self.kept = None
+    def keep( self, mask ):
+        idx = np.flatnonzero(mask)
+        n = len(self._block)
+        self.kept = idx if self.kept is None else self.kept[idx]
+        self._block = _Kept(self._block,idx)
+        self._cache = { k : _kept_value(q,idx,n) for k, q in self._cache.items() }
+        self.state = { k : _kept_value(q,idx,n) for k, q in self.state.items() }
+    def error( self, msg ):
+        raise MCPLError(f'{msg}, in expression "{self._expr}"')
+    def fail( self, bad, msg ):
+        if self._any_active(bad):
+            self.error(msg)
+    def name( self, n ):
+        if n == 'wavelength':
+            self._check_wavelength()
+            q = self._wavelength()
+            v = np.asarray(q.v)
+            if self._any_active(~np.isfinite(v)):
+                self.error('The wavelength is infinite for particles with zero'
+                           ' kinetic energy')
+            return q
+        if n in self.state:
+            return self.state[n]
+        if n in _expr_vectors:
+            return _V( self.name(c) for c in _expr_vectors[n] )
+        if n in _expr_constants:
+            return _Q(_expr_constants[n])
+        if n not in self._cache:
+            self._cache[n] = self._typed(_Q(getattr(self._block,n),_expr_field_dims.get(n)))
+        return self._cached(n,f'The particle field {n} has')
+    def _cached( self, key, what ):
+        q = self._cache[key]
+        if key not in self._all_finite:
+            v = np.asarray(q.v)
+            if v.dtype.kind in 'fc' and not np.isfinite(v).all():
+                return self.finite(q,what)
+            self._all_finite.add(key)
+        return q
+    @staticmethod
+    def _typed( q ):
+        v = np.asarray(q.v)
+        if v.dtype.kind in 'iub':
+            v = v.astype(_ctype(v.dtype),copy=False)
+        elif v.dtype != np.float64:
+            v = v.astype(np.float64)
+        return _Q(v,q.d)
+    def userdata( self, node ):
+        key = node.text
+        if key not in self._cache:
+            self._cache[key] = self._typed(self._userdata(node.field,node.index))
+        return self._cached(key,f'The userdata field {node.field} has')
+    def _userdata( self, field, index ):
+        if isinstance(self._block,_EmptyBlock):
+            #(all fields, when checked without a file, with unknown units, and
+            #as integers, which can be used in all places):
+            return _Q(np.zeros(0,dtype=np.int64),_dim_unknown)
+        ud = getattr(self._block,'userdata',None)
+        udinfo = getattr(self._block,'_udinfo',None)
+        try:
+            _, _, factor, dim = _userdata_field(None if ud is None or udinfo is None
+                                                else udinfo[0],field,index)
+        except MCPLError as e:
+            self.error(str(e))
+        v = ud[field]
+        if index is not None:
+            v = v[:,index]
+        if factor != 1.0:
+            #(e.g. deg in radians, in float64 also for float32 fields):
+            v = ( v.astype(np.float64) if v.dtype.kind == 'f' else v ) * factor
+        return _Q(v,dim)
+
+    def _wavelength( self ):
+        #Wavelengths (NaN for particles other than neutrons and gammas, for
+        #which they are not used), also of modified particles in edits
+        #(assignments to the wavelength change ekin):
+        if 'ekin' in self.state or 'pdgcode' in self.state or 'wavelength' not in self._cache:
+            q = _Q(wavelength_from_ekin(self.name('ekin').v,
+                                        self.name('pdgcode').v) * _expr_wl_unit,
+                   _dim_L)
+            if 'ekin' in self.state or 'pdgcode' in self.state:
+                return q
+            self._cache['wavelength'] = q
+        return self._cache['wavelength']
+    def finite( self, q, what ):
+        if isinstance(q,_V):
+            for c in q.c:
+                self.finite(c,what)
+            return q
+        v = np.asarray(q.v)
+        if v.dtype.kind in 'fc' and self._any_active(~np.isfinite(v)):
+            self.error(f'{what} NaN or infinite values')
+        return q
+    def _check_wavelength( self ):
+        pdg = np.asarray(self.name('pdgcode').v)
+        if self._any_active(~np_isin_few(pdg,_wavelength_pdgcodes)):
+            raise MCPLError('The wavelength is only defined for neutrons and gammas,'
+                            ' so other particles must be filtered out before it is used'
+                            ' (e.g. "pdgcode == neutron; wavelength > 1.8Aa" or "pdgcode =='
+                            f' neutron and wavelength > 1.8Aa"), in expression "{self._expr}"')
+    def _any_active( self, mask ):
+        return bool(np.any( mask if self.active is None else mask & self.active ))
+    def _with_active( self, mask, node ):
+        prev = self.active
+        mask = np.asarray(mask,dtype=bool)
+        self.active = mask if prev is None else ( prev & mask )
+        try:
+            return self(node)
+        finally:
+            self.active = prev
+    def common( self, args, what ):
+        ref = next( ( q for q in args if not q.zero ), args[0] )
+        res = [ self.same(ref,q,what) for q in args ]
+        d = _dim_unknown if any( r[2] == _dim_unknown for r in res ) else ref.d
+        return [ r[1] for r in res ], d
+    def same( self, a, b, what ):
+        if _dim_unknown in ( a.d, b.d ):
+            return a.v, b.v, _dim_unknown
+        if a.d != b.d and ( a.zero or b.zero ):
+            return a.v, b.v, ( a.d or b.d )
+        if a.d != b.d:
+            #(no hint for swap(..), which takes fields or variables):
+            hint = _unit_hint(a.d or b.d) if None in (a.d,b.d) and what != 'swap(..)' else ''
+            if what == 'comparison with "in"':
+                hint = ' ("in" only takes integers and particle names)'
+            self.error(f'Incompatible units in {what}: {_dimstr(a.d)} and'
+                       f' {_dimstr(b.d)}{hint}')
+        return a.v, b.v, a.d
+    def nodim( self, q, what ):
+        if q.d not in ( None, _dim_unknown ):
+            self.error(f'{what} requires a value without units, not {_with_article(_dimstr(q.d))}')
+        return q.v
+    def __call__( self, node ):
+        return _dispatch[type(node)](self,node)
+    def _value( self, node ):
+        return self(node.expr)
+    def _int( self, node ):
+        v = node.value
+        c = _int_array(v)
+        if c is None:
+            self.error(f'The integer {v} is too large (integers must fit in 64 bits)')
+        return _Q(c,zero=(v==0))
+    def _float( self, node ):
+        v = node.value
+        return self.constant(_Q(v,zero=(v==0)))
+    def _quantity( self, node ):
+        #(exact for units which are powers of ten, see _quantity_value):
+        d = self.dimpow(_expr_units[node.unit][1],node.power,f'The unit {node.unit}')
+        v = _quantity_value(node.number.value,node.unit,node.power)
+        return self.constant(_Q(v,d))
+    def constant( self, q ):
+        if not np.isfinite(q.v):
+            self.error('A number is too large')
+        return q
+    def _unit( self, node ):
+        d = self.dimpow(_expr_units[node.unit][1],node.power,f'The unit {node.unit}')
+        return _Q(_unit_size(node.unit,node.power),d)
+    def _name( self, node ):
+        return self.name(node.id)
+    def _particle( self, node ):
+        return _Q(_int_array(_particle_names[node.name]))
+    def _vector( self, node ):
+        return self.vector([ self(c) for c in node.components ])
+    def _part( self, node ):
+        v, i = self(node.vector), node.index
+        if not isinstance(v,_V):
+            self.error('Only vectors have values like .x or .at(INDEX)')
+        if i >= len(v.c):
+            self.error(f'The index {i} is too large for {v.describe()}'
+                       ' (the values are counted from 0)')
+        return v.c[i]
+    def _logical( self, node ):
+        #The right side of and (or) is only used for particles
+        #where the left side is true (false):
+        is_and = node.op == 'and'
+        fct = np.logical_and if is_and else np.logical_or
+        res = self.boolval(self(node.values[0]),node.values[0])
+        for v in node.values[1:]:
+            b = self.boolval(self._with_active(res if is_and else ~np.asarray(res,dtype=bool),v),v)
+            res = fct(res,b)
+        return _Q(res)
+    def _unary( self, node ):
+        c = node.operand
+        if node.op == '-' and isinstance(c,Int):
+            #(negative integer constants, like -2147483648):
+            return self(Int(-c.value))
+        q = self(c)
+        if isinstance(q,_V):
+            if node.op == 'not':
+                self.error(f'"not" can not be used with vectors (here {q.describe()})')
+            return _V( self.negate(c) for c in q.c ) if node.op == '-' else q
+        if node.op == 'not':
+            return _Q(np.logical_not(self.boolval(q,c)))
+        if node.op == '-':
+            return self.negate(q)
+        return q
+    def _binary( self, node ):
+        a, b = self(node.left), self(node.right)
+        if node.op == '^' and isinstance(a,_V) and _is_square(node.right):
+            res = self.call('dot',[a,a])
+        else:
+            res = ( self.vbinop(node.op,a,b) if isinstance(a,_V) or isinstance(b,_V)
+                    else self.binop(node.op,a,b) )
+        return self.finite(res,f'{_op_what.get(node.op,"An operation")} gives')
+    def _in( self, node ):
+        #(equal to any of the values):
+        left, res = self.scalar(self(node.value),'compared'), None
+        for c in node.values:
+            a, b, _ = self.same(left,self(c),'comparison with "in"')
+            eq = self.compare(np.equal,a,b)
+            res = eq if res is None else np.logical_or(res,eq)
+        return _Q(np.logical_not(res) if node.negated else res)
+    def _compare( self, node ):
+        #(each comparison of a chain is only used for particles for which
+        #those before it are true, as with "and"):
+        left, res = self.scalar(self(node.first),'compared'), None
+        for op, c in zip(node.ops,node.values):
+            right = self.scalar(self(c) if res is None else self._with_active(res,c),'compared')
+            a, b, _ = self.same(left,right,'comparison')
+            cmp = self.compare(_compare_fcts[op],a,b)
+            res = cmp if res is None else np.logical_and(res,cmp)
+            left = right
+        return _Q(res)
+    def _call( self, node ):
+        return self.finite(self.call(node.name,[ self(a) for a in node.args ]),
+                           f'{node.name}(..) gives')
+    def binop( self, op, a, b ):
+        if op in ( '&', '|' ):
+            return self.bitwise(op,a,b)
+        what = _op_what[op]
+        if op == '//':
+            if not ( _is_int(a.v) and _is_int(b.v) ):
+                self.error('The operator // can only be used with integers (/ divides'
+                           ' as floating point numbers)')
+            return self.int_arith(op,a,b,what)
+        if ( op in ( '+', '-', '*' ) and np.asarray(a.v).dtype.kind in 'iub'
+             and np.asarray(b.v).dtype.kind in 'iub' ):
+            return self.int_arith(op,a,b,what)
+        #(otherwise integers are used as doubles, like in C, and / always
+        #divides as floating point numbers):
+        a, b = self.as_float(a), self.as_float(b)
+        with np.errstate(divide='ignore',invalid='ignore',over='ignore'):
+            if op in ( '+', '-' ):
+                x, y, d = self.same(a,b,'arithmetic')
+                return _Q(np.add(x,y) if op == '+' else np.subtract(x,y),d)
+            if op == '*':
+                return _Q(a.v * b.v,self.muldim(a.d,b.d,1))
+            if op == '/':
+                return _Q(np.true_divide(a.v,b.v),self.muldim(a.d,b.d,-1))
+            #Power:
+            if b.d not in ( None, _dim_unknown ):
+                self.error(f'Exponents can not have units (here {_with_article(_dimstr(b.d))})')
+            if a.d in ( None, _dim_unknown ):
+                return _Q(np.power(a.v,b.v),a.d)
+            e = np.asarray(b.v)
+            if e.ndim:
+                self.error('Values with units can only be raised to constant powers')
+            e = float(e)
+            return _Q(np.power(a.v,e),self.dimpow(a.d,e,'Raising to a power'))
+    @staticmethod
+    def as_float( q ):
+        v = np.asarray(q.v)
+        return _Q(v.astype(np.float64),q.d,zero=q.zero) if v.dtype.kind in 'iub' else q
+    @staticmethod
+    def muldim( da, db, sign ):
+        if _dim_unknown in ( da, db ):
+            return _dim_unknown
+        da, db = da or _dim_none, db or _dim_none
+        return tuple( i + sign * j for i,j in zip(da,db) )
+    def int_arith( self, op, a, b, what ):
+        if op in ( '+', '-' ):
+            _, _, d = self.same(a,b,'arithmetic')
+        else:
+            d = self.muldim(a.d,b.d,1 if op == '*' else -1)
+        return _Q(_int_arith(self.fail,op,a.v,b.v,what),d)
+    def negate( self, q ):
+        if np.asarray(q.v).dtype.kind not in 'iub':
+            return _Q(-q.v,q.d,zero=q.zero)
+        #(conditions are 32-bit integers, as in C, so -(x > 0cm) is -1 or 0):
+        return _Q(_int_negate(self.fail,q.v,'Negation'),q.d,zero=q.zero)
+    def compare( self, fct, a, b ):
+        if np.asarray(a).dtype.kind in 'iub' and np.asarray(b).dtype.kind in 'iub':
+            _, ( a, b ) = _int_operands(self.fail,(a,b),'a comparison')
+        return fct(a,b)
+    def bitwise( self, op, a, b ):
+        for q in (a,b):
+            if not _is_int(q.v):
+                self.error(f'The bitwise operator {op} can only be used with integers'
+                           ' (use "and" and "or" for logical and/or)')
+        return _Q(_int_bitwise(self.fail,op,a.v,b.v))
+    def dimpow( self, d, e, what ):
+        if d is None or d == _dim_unknown:
+            return d
+        res = []
+        for i in d:
+            p = i * e
+            if 2 * p != round(2 * p):
+                self.error(f'{what} gives units with powers which are not whole or'
+                           f' half numbers ({_dimstr(d)} to the power {e:g})')
+            res.append( int(p) if float(p).is_integer() else float(p) )
+        return tuple(res)
+    def call( self, fname, args ):
+        if fname == 'through_sphere':
+            return self.through_sphere(args)
+        if fname == 'through_box':
+            return self.through_box(args)
+        if fname in _functions_vector or ( fname == 'abs' and len(args) == 1
+                                           and isinstance(args[0],_V) ):
+            with np.errstate(divide='ignore',invalid='ignore',over='ignore'):
+                return self.vcall(fname,args)
+        for q in args:
+            self.scalar(q,f'used in {fname}(..)')
+        if fname in _functions_int and all(
+                np.asarray(q.v).dtype.kind in 'iub' for q in args ):
+            return self.int_call(fname,args,f'{fname}(..)')
+        fct = _np_functions.get(fname)
+        #(otherwise integers are used as doubles, like in C):
+        args = [ self.as_float(q) for q in args ]
+        with np.errstate(divide='ignore',invalid='ignore',over='ignore'):
+            if fname in _functions_nodim:
+                return _Q(fct(self.nodim(args[0],f'{fname}(..)')))
+            if fname in _functions_toint:
+                v = np.asarray(fct(self.nodim(args[0],f'{fname}(..)')))
+                big = ~( np.abs(v) < 2.0**62 )
+                if self._any_active(big):
+                    self.error(f'{fname}(..) gets values too large for integers')
+                return _Q(np.where(big,0,v).astype(np.int64))
+            if fname == 'sqrt':
+                q = args[0]
+                return _Q(np.sqrt(q.v),self.dimpow(q.d,0.5,'sqrt(..)'))
+            if fname == 'atan2':
+                y, x, _ = self.same(args[0],args[1],'atan2(..)')
+                return _Q(np.arctan2(y,x))
+            if fname == 'mod':
+                self.error('mod(a,b) requires integers without units'
+                           ' (like userflags or pdgcode)')
+            #Functions keeping units:
+            if fname == 'hypot':
+                values, d = self.common(args,'hypot(..)')
+                return _Q(np.sqrt(sum( np.square(v) for v in values )),d)
+            if len(args) == 1 and fname == 'abs':
+                return _Q(fct(args[0].v),args[0].d)
+            values, d = self.common(args,f'{fname}(..)')
+            return _Q(_min_max(fname,values),d)
+    def scalar( self, q, what ):
+        if isinstance(q,_V):
+            self.error(f'A vector can not be {what} (here {q.describe()}; abs(v) is its'
+                       ' length, and v.x or v.at(0) its first value)')
+        return q
+    def vector( self, values ):
+        for q in values:
+            self.scalar(q,'a value of a vector')
+        for q in values[1:]:
+            self.same(values[0],q,'a vector')
+        return _V(values)
+    def vbinop( self, op, a, b ):
+        va, vb = isinstance(a,_V), isinstance(b,_V)
+        if op in ( '+', '-' ):
+            if not ( va and vb ) or len(a.c) != len(b.c):
+                self.error('Vectors can only be added to or subtracted from vectors of'
+                           ' the same size (not '
+                           f'{a.describe() if va else "a number"} and'
+                           f' {b.describe() if vb else "a number"})')
+            return _V( self.binop(op,x,y) for x, y in zip(a.c,b.c) )
+        if op == '*' and not ( va and vb ):
+            return ( _V( self.binop(op,x,b) for x in a.c ) if va
+                     else _V( self.binop(op,a,y) for y in b.c ) )
+        if op == '/' and va and not vb:
+            return _V( self.binop(op,x,b) for x in a.c )
+        self.error('Vectors can be added and subtracted, multiplied and divided by numbers,'
+                   ' and v^2 gives their lengths squared (dot(v,w) and cross(v,w) give'
+                   ' their dot and cross products)')
+    def vcall( self, fname, args ):
+        if fname == 'abs':
+            #(of floating point numbers, also for integers):
+            v = args[0]
+            return _Q(np.sqrt(sum( np.square(self.as_float(c).v) for c in v.c )),v.d)
+        if not all( isinstance(q,_V) for q in args ):
+            self.error(f'{fname}(v,w) takes two vectors')
+        v, w = args
+        if len(v.c) != len(w.c) or ( fname == 'cross' and len(v.c) != 3 ):
+            self.error('cross(v,w) takes two 3D vectors' if fname == 'cross'
+                       else f'{fname}(v,w) takes two vectors of the same size')
+        if fname == 'angle':
+            #(precise also for small angles, and of 2D vectors as in 3D):
+            pad = [ 0.0 ] * ( 3 - len(v.c) )
+            return _Q(_angle_highres([ c.v for c in v.c ] + pad,[ c.v for c in w.c ] + pad))
+        mult = lambda x, y : self.binop('*',x,y)
+        if fname == 'dot':
+            res = mult(v.c[0],w.c[0])
+            for x, y in zip(v.c[1:],w.c[1:]):
+                res = self.binop('+',res,mult(x,y))
+            return res
+        sub = lambda i, j : self.binop('-',mult(v.c[i],w.c[j]),mult(v.c[j],w.c[i]))
+        return _V([ sub(1,2), sub(2,0), sub(0,1) ])
+    def through_sphere( self, args ):
+        what = ( 'through_sphere(c,r) takes the center c (a 3D vector) and the'
+                 ' radius r of the sphere, as in through_sphere((0,0,1m),5cm)' )
+        if ( len(args) != 2 or not isinstance(args[0],_V) or len(args[0].c) != 3
+             or isinstance(args[1],_V) ):
+            self.error(what)
+        center, radius = args
+        x = self.name('x')
+        for q in ( *center.c, radius ):
+            self.same(q,x,'the center and radius of through_sphere(c,r), which'
+                      ' must be lengths')
+        self.fail(np.asarray(radius.v) < 0,'The radius of through_sphere(c,r) can not be negative')
+        #(the distance of the center from the line is the length of the cross
+        #product of the direction, a unit vector, and the vector to the center):
+        to_center = _V( self.binop('-',c,p) for c, p in zip(center.c,self.name('pos').c) )
+        d = self.vcall('cross',[to_center,self.name('dir')])
+        return _Q(np.less_equal(self.vcall('dot',[d,d]).v,np.square(self.as_float(radius).v)))
+    def through_box( self, args ):
+        what = ( 'through_box(c,h) takes the center c and the half dimensions h of the'
+                 ' box (half its sizes along x, y, and z), both 3D vectors, as in'
+                 ' through_box((0,0,1m),(5cm,5cm,1mm))' )
+        if ( len(args) != 2 or not all( isinstance(a,_V) and len(a.c) == 3 for a in args ) ):
+            self.error(what)
+        center, half = args
+        x = self.name('x')
+        for q in ( *center.c, *half.c ):
+            self.same(q,x,'the center and half dimensions of through_box(c,h), which'
+                      ' must be lengths')
+        h = [ np.asarray(self.as_float(q).v) for q in half.c ]
+        self.fail(np.logical_or.reduce([ v < 0 for v in h ]),
+                  'The half dimensions of through_box(c,h) can not be negative')
+        #(the line passes through the box if the parts of it between the two
+        #planes of the box along x, y, and z overlap; a line parallel to such
+        #planes must be between them):
+        lo, hi, between = -np.inf, np.inf, True
+        with np.errstate(divide='ignore',invalid='ignore'):
+            for c, p, u, hv in zip(center.c,self.name('pos').c,self.name('dir').c,h):
+                r = np.asarray(self.as_float(self.binop('-',c,p)).v)
+                u = np.asarray(self.as_float(u).v)
+                parallel = u == 0
+                safe = np.where(parallel,1.0,u)
+                t1, t2 = ( r - hv ) / safe, ( r + hv ) / safe
+                lo = np.maximum(lo,np.where(parallel,-np.inf,np.minimum(t1,t2)))
+                hi = np.minimum(hi,np.where(parallel,np.inf,np.maximum(t1,t2)))
+                between = between & ( ~parallel | ( np.abs(r) <= hv ) )
+        return _Q(between & np.less_equal(lo,hi))
+    def int_call( self, fname, args, what ):
+        if fname == 'mod':
+            if any( q.d not in ( None, _dim_unknown ) for q in args ):
+                self.error('mod(a,b) requires integers without units'
+                           ' (like userflags or pdgcode)')
+            return _Q(_int_mod(self.fail,args[0].v,args[1].v,what))
+        if fname in ('abs','round','floor','ceil'):
+            q = args[0]
+            if fname != 'abs':
+                self.nodim(q,what)
+            if fname == 'abs':
+                return _Q(_int_abs(self.fail,q.v,what),q.d,zero=q.zero)
+            _, ( v, ) = _int_operands(self.fail,(q.v,),what)
+            return _Q(v,q.d,zero=q.zero)
+        d = args[0].d
+        for q in args[1:]:
+            _, _, d2 = self.same(args[0],q,what)
+            d = d or d2
+        _, vals = _int_operands(self.fail,[ q.v for q in args ],what)
+        return _Q(_min_max(fname,vals),d)
+    def boolval( self, q, node ):
+        v = np.asarray(self.scalar(q,'a condition').v)
+        if v.dtype.kind in 'iu':
+            return v != 0
+        if v.dtype != bool:
+            self.error(f'"{_expr_ast2str(node)}" is not a condition (e.g. a comparison)')
+        return v
+
+def _min_max( fname, values ):
+    if fname == 'clamp':
+        return np.minimum(np.maximum(values[0],values[1]),values[2])
+    fct = np.minimum if fname == 'min' else np.maximum
+    res = values[0]
+    for v in values[1:]:
+        res = fct(res,v)
+    return res
+
+#(the methods of _ExprEvaluator evaluating the nodes):
+_dispatch = { Value : _ExprEvaluator._value, Int : _ExprEvaluator._int,
+              Float : _ExprEvaluator._float, Quantity : _ExprEvaluator._quantity,
+              Unit : _ExprEvaluator._unit, Name : _ExprEvaluator._name,
+              Particle : _ExprEvaluator._particle, Userdata : _ExprEvaluator.userdata,
+              Vector : _ExprEvaluator._vector, Part : _ExprEvaluator._part,
+              Logical : _ExprEvaluator._logical, Unary : _ExprEvaluator._unary,
+              Binary : _ExprEvaluator._binary, In : _ExprEvaluator._in,
+              Compare : _ExprEvaluator._compare, Call : _ExprEvaluator._call }
+
+class _EmptyBlock:
+    def __len__( self ):
+        return 0
+    def __getattr__( self, name ):
+        t = _int_field_types.get(name)
+        return np.zeros(0,dtype = float if t is None else _np_types[t])
+
+#The statements of edit expressions:
+
+def _run_statements( ev, statements, text, modified, counts = None ):
+    for i, st in enumerate(statements):
+        state = ev.state
+        if _is_filter(st):
+            keep = np.broadcast_to(_condition(ev,st,text),(len(ev._block),))
+            if not keep.all():
+                ev.keep(keep)
+        elif isinstance(st,Assign):
+            name = st.target
+            value = st.value if st.op is None else Binary(st.op,Name(name),st.value)
+            q = ev(value)
+            if name in _expr_vectors:
+                comps = _expr_vectors[name]
+                d = _expr_field_dims.get(comps[0])
+                if not ( isinstance(q,_V) and len(q.c) == 3
+                         and ( q.d in ( d, _dim_unknown ) or all( c.zero for c in q.c ) ) ):
+                    what = q.describe() if isinstance(q,_V) else 'a number'
+                    dname = f' of {_dimstr(d)}s' if d else ' without units'
+                    raise MCPLError(f'Can not assign {what} to {name}, which is a'
+                                    f' 3D vector{dname}, in expression "{text}"')
+                for c, qc in zip(comps,q.c):
+                    _assign_field(ev,c,qc,text,modified)
+            elif name in _assignable:
+                _assign_field(ev,name,ev.scalar(q,f'assigned to {name}'),text,modified)
+            else:
+                state[name] = q
+        elif st.name == 'swap':
+            a, b = ( n.id for n in st.args )
+            qa, qb = ( ev.scalar(ev.name(c),'swapped') for c in (a,b) )
+            ev.same(qa,qb,'swap(..)')
+            state[a], state[b] = qb, qa
+            modified.update( e for e in (a,b) if e in _assignable )
+        elif st.name in _rotation_matrix_args:
+            _rotate_by_matrix(ev,st,modified)
+        else:
+            _rotate(ev,st,modified)
+        if counts is not None:
+            counts[i] += len(ev._block)
+
+class _Kept:
+    def __init__( self, block, idx ):
+        self._block, self._idx = block, idx
+    def __len__( self ):
+        return len(self._idx)
+    def __getattr__( self, name ):
+        v = getattr(self._block,name)
+        return v if name == '_udinfo' else _kept_value(v,self._idx,len(self._block))
+
+def _kept_value( v, idx, n ):
+    if isinstance(v,_V):
+        return _V( _kept_value(c,idx,n) for c in v.c )
+    if isinstance(v,_Q):
+        return _Q(_kept_value(v.v,idx,n),v.d,v.zero)
+    if v is None or np.ndim(v) == 0 or len(v) != n:
+        return v
+    return v[idx]
+
+def _condition( ev, node, text ):
+    q = ev(node)
+    v = np.asarray(ev.scalar(q,'a condition').v)
+    if v.dtype.kind not in 'iub':
+        raise MCPLError(f'"{_expr_ast2str(node)}" is neither a condition (e.g. a comparison)'
+                        f' nor a change of the particles (e.g. x = 2*y), in expression "{text}"')
+    return ev.boolval(q,node)
+
+def _rotate( ev, call, modified ):
+    fname = call.name
+    qa = ev.scalar(ev(call.args[0]),f'an angle in {fname}(..)')
+    if qa.d not in ( None, _dim_unknown ):
+        ev.error(f'{fname}(..) requires an angle (e.g. 90deg), not {_with_article(_dimstr(qa.d))}')
+    #Exact for multiples of 90deg (cos and sin exactly 0 or +-1), and adding
+    #0.0 avoids negative zeros:
+    c, s = _exact_cos_sin(qa.v)
+    for a, b in _rotation_planes[fname]:
+        va, vb = ev.name(a), ev.name(b)
+        with np.errstate(over='ignore',invalid='ignore'):#(checked below)
+            ra, rb = c * va.v - s * vb.v, s * va.v + c * vb.v
+        ev.state[a] = ev.finite(_Q(ra + 0.0, va.d),f'{fname}(..) gives')
+        ev.state[b] = ev.finite(_Q(rb + 0.0, vb.d),f'{fname}(..) gives')
+        modified.update((a,b))
+
+def _with_article( noun ):
+    return f'{"an" if noun[0] in "aeiou" else "a"} {noun}'
+
+def _assign_field( ev, name, q, text, modified ):
+    d = _expr_field_dims.get(name)
+    if q.d not in ( d, _dim_unknown ) and not q.zero:
+        what = 'a value without units' if q.d is None else _with_article(_dimstr(q.d))
+        dname = 'has no units' if d is None else f'is {_with_article(_dimstr(d))}'
+        hint = _unit_hint(d) if q.d is None else ''
+        raise MCPLError(f'Can not assign {what} to {name}, which {dname}{hint},'
+                        f' in expression "{text}"')
+    v = np.broadcast_to(np.asarray(q.v,dtype=( float if name not in
+                                               ('pdgcode','userflags')
+                                               else None )),(len(ev._block),))
+    if name == 'wavelength':
+        _set_wavelength(ev,v,text,modified)
+        return
+    if name in ('pdgcode','userflags'):
+        v = _int_field_values(ev.fail,name,v)
+    ev.state[name] = _Q(v,d)
+    modified.add(name)
+
+def _rotate_by_matrix( ev, call, modified ):
+    fname = call.name
+    qs = [ ev(a) for a in call.args ]
+    #(3D vectors, and the angle of rotate_around):
+    values = []
+    for i, q in enumerate(qs):
+        if fname == 'rotate_around' and i == 1:
+            q = ev.scalar(q,f'the angle in {fname}(..)')
+            if q.d not in ( None, _dim_unknown ):
+                ev.error(f'{fname}(..) requires an angle (e.g. 90deg) as its last'
+                         f' argument, not {_with_article(_dimstr(q.d))}')
+            values.append(q.v)
+        elif not ( isinstance(q,_V) and len(q.c) == 3 ):
+            ev.error(f'{fname}(..) takes {_rotation_matrix_usage[fname]}')
+        else:
+            values += [ c.v for c in q.c ]
+    R = _rotation_matrix(fname,values)
+    if isinstance(R,str):
+        ev.error(f'In {fname}(..), {R}')
+    state, n = ev.state, len(ev._block)
+    for names in _rotated_vectors:
+        qv = [ ev.name(c) for c in names ]
+        V = np.stack([ np.broadcast_to(np.asarray(q.v,dtype=float),(n,)) for q in qv ],
+                     axis=-1)
+        with np.errstate(over='ignore',invalid='ignore'):#(checked below)
+            res = np.einsum('...ij,...j->...i',R,V) + 0.0#(no negative zeros)
+        for i, c in enumerate(names):
+            state[c] = ev.finite(_Q(res[:,i],qv[i].d),f'{fname}(..) gives')
+            modified.add(c)
+
+def _set_wavelength( ev, wl, text, modified ):
+    #wl is in cm (the unit of lengths in expressions).
+    pdg = np.asarray(ev.name('pdgcode').v)
+    if not np.all( np_isin_few( pdg, _wavelength_pdgcodes ) ):
+        raise MCPLError('The wavelength can only be set for neutrons and gammas, so the edit'
+                        ' must filter out other particles before setting it (e.g. "pdgcode =='
+                        f' neutron; wavelength = 1.8Aa"), in expression "{text}"')
+    if np.any( np.asarray(wl) <= 0.0 ):
+        raise MCPLError('The wavelength must be set to positive values,'
+                        f' in expression "{text}"')
+    ev.state['ekin'] = _Q(np.broadcast_to(ekin_from_wavelength(wl/_expr_wl_unit,pdg),
+                                          wl.shape),_dim_E)
+    modified.add('ekin')

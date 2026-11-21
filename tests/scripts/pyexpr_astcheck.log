@@ -1,0 +1,117 @@
+Values:
+  'ekin/MeV': ok
+  'hypot(x,y)/cm': ok
+  'abs(pos)/m': ok
+  'pi*2': ok
+  'neutron': ok
+  'userdata.temp/K': ok
+  'userdata.d.at(2)': ok
+  'through_sphere((0,0,1m),5cm)': ok
+  'through_box((0,0,1m),(5cm,5cm,1mm))': ok
+  'mod(fileidx,10)': ok
+  'foo': Unknown name "foo", in expression "foo" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'r + 1': Unknown name "r", in expression "r + 1" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'userdata': Fields of the userdata are written as userdata.NAME, in expression "userdata"
+  'sqrt': Unknown name "sqrt", in expression "sqrt" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'neutron + sqrt': Unknown name "sqrt", in expression "neutron + sqrt" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'foo(x)': Unknown function "foo", in expression "foo(x)" (the functions are: abs, acos, angle, asin, atan, atan2, ceil, clamp, cos, cross, dot, exp, floor, hypot, log, log10, max, min, mod, round, sin, sqrt, tan, through_box, through_sphere)
+  'rotate_x(90deg)': rotate_x(..) is a statement, which can not be used as a value (statements are separated by ";", as in "rotate_x(..); x > 0cm"), in expression "rotate_x(90deg)"
+  'swap(x,y)': swap(..) is a statement, which can not be used as a value (statements are separated by ";", as in "swap(..); x > 0cm"), in expression "swap(x,y)"
+  'sqrt(foo(bar))': Unknown function "foo", in expression "sqrt(foo(bar))" (the functions are: abs, acos, angle, asin, atan, atan2, ceil, clamp, cos, cross, dot, exp, floor, hypot, log, log10, max, min, mod, round, sin, sqrt, tan, through_box, through_sphere)
+  '(a + b) * c': Unknown name "c", in expression "(a + b) * c" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'f(1) + g': Unknown function "f", in expression "f(1) + g" (the functions are: abs, acos, angle, asin, atan, atan2, ceil, clamp, cos, cross, dot, exp, floor, hypot, log, log10, max, min, mod, round, sin, sqrt, tan, through_box, through_sphere)
+  '1e400': A number is too large, in expression "1e400"
+  'x < 1e400cm': A number is too large, in expression "x < 1e400cm"
+  '-1e999': A number is too large, in expression "-1e999"
+  'exp(1,2)': exp(a) takes one argument, in expression "exp(1,2)"
+  'hypot(x)': hypot(a,b,...) takes two or more arguments, in expression "hypot(x)"
+  'clamp(x,1)': clamp(v,low,high) takes three arguments, in expression "clamp(x,1)"
+  'atan2(x)': atan2(y,x) takes two arguments, in expression "atan2(x)"
+  'min(x)': min(a,b,...) takes two or more arguments, in expression "min(x)"
+  'angle(pos)': angle(v,w) takes two arguments, in expression "angle(pos)"
+  'through_sphere((0,0,1m))': through_sphere(c,r) takes two arguments, in expression "through_sphere((0,0,1m))"
+Conditions (PDG codes and pdgcode are not conditions):
+  'pdgcode == neutron': ok
+  'neutron': neutron is a PDG code (2112), not a condition (e.g. pdgcode == neutron), in expression "neutron"
+  'pdgcode': pdgcode is not a condition (e.g. pdgcode == neutron), in expression "pdgcode"
+  'abs(pdgcode)': pdgcode is not a condition (e.g. pdgcode == neutron), in expression "abs(pdgcode)"
+  'not antineutron': antineutron is a PDG code (-2112), not a condition (e.g. pdgcode == antineutron), in expression "not antineutron"
+  'neutron or gamma': neutron is a PDG code (2112), not a condition (e.g. pdgcode == neutron), in expression "neutron or gamma"
+  'x > 0cm and pdgcode': pdgcode is not a condition (e.g. pdgcode == neutron), in expression "x > 0cm and pdgcode"
+  'userflags & 0x10': ok
+  'not userflags': ok
+  'abs(neutron) + 1': ok
+  'r = hypot(x,y); r > 2cm': ok
+  'r = 1; q = 2; r > 0': Variable "q" is assigned but never used, in expression "r = 1; q = 2; r > 0" (if it should be a field, the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  's = 1; s > 0': Can not assign to "s", in expression "s = 1; s > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'r = 1; r *= 2; x > 0': ok
+  'r += 1; r > 0': Variable "r" used before it is assigned, in expression "r += 1; r > 0"
+  'x = 1cm; x > 0': ok
+  'swap(x,y); x > 0': ok
+  'rotate_z(90deg); x > 0': ok
+  'x > 1; y > 2': ok
+  'R = 1; R > 0': Can not assign to "R", in expression "R = 1; R > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'cm = 1; cm > 0': Can not assign to "cm", in expression "cm = 1; cm > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'pi = 3; pi > 0': Can not assign to "pi", in expression "pi = 3; pi > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'neutron = 1; neutron > 0': Can not assign to "neutron", in expression "neutron = 1; neutron > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'sqrt = 1; sqrt > 0': Can not assign to "sqrt", in expression "sqrt = 1; sqrt > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'swap = 1; swap > 0': Can not assign to "swap", in expression "swap = 1; swap > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'fileidx = 1; x > 0': fileidx (the position of the particles in the file) can not be changed, in expression "fileidx = 1; x > 0"
+  'r = foo; r > 0': Unknown name "foo", in expression "r = foo; r > 0" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'r = 1; foo > r': Unknown name "foo", in expression "r = 1; foo > r" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'inactive = 1; inactive > 0': Can not assign to "inactive", in expression "inactive = 1; inactive > 0" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'x > 0; inactive(foo > 1)': ok
+  'and = 1; x > 0cm': Can not assign to "and", in expression "and = 1; x > 0cm" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'in = 1cm; x > in': Can not assign to "in", in expression "in = 1cm; x > in" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'userdata = 2; x > 0cm': Can not assign to "userdata", in expression "userdata = 2; x > 0cm" (variables must be lowercase names which are not names of units, constants, particles, or functions; the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'x > 99999999999999999999': The integer 99999999999999999999 is too large (integers must fit in 64 bits), in expression "x > 99999999999999999999"
+  'x/cm > 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cm/cm': A number is too large, in expression "x/cm > 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cm/cm"
+  'pdgcode == neutorn': Unknown name "neutorn", in expression "pdgcode == neutorn" (did you mean neutron?)
+  'pdgcode == Neutron': Unknown name "Neutron", in expression "pdgcode == Neutron" (did you mean neutron?)
+  'X > 0cm': Unknown name "X", in expression "X > 0cm" (did you mean x?)
+  'ekni > 1MeV': Unknown name "ekni", in expression "ekni > 1MeV" (did you mean ekin?)
+  'r > 1cm': Unknown name "r", in expression "r > 1cm" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'rr = 1; r > rr': Unknown name "r", in expression "rr = 1; r > rr" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+Edits:
+  'x = 1cm': ok
+  'x += 1cm; weight *= 0.5': ok
+  'pos += (0,0,1m)': ok
+  'tmp = x; x = y; y = tmp': ok
+  'tmp = x': Variable "tmp" is assigned but never used, in expression "tmp = x" (if it should be a field, the fields which can be assigned are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, pos, dir, pol)
+  'n *= 2': Variable "n" used before it is assigned, in expression "n *= 2"
+  'x > 0': ok
+  'sqrt(x)': ok
+  'fileidx = 1': fileidx (the position of the particles in the file) can not be changed, in expression "fileidx = 1"
+  'x = foo': Unknown name "foo", in expression "x = foo" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'x = sqrt': Unknown name "sqrt", in expression "x = sqrt" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'swap(x,y)': ok
+  'tmp = x; swap(tmp,y)': ok
+  'swap(x)': swap(..) takes two fields (or variables) as arguments, as in swap(x,y), in expression "swap(x)"
+  'swap(x,1)': swap(..) takes two fields (or variables) as arguments, as in swap(x,y), in expression "swap(x,1)"
+  'swap(x,y+1)': swap(..) takes two fields (or variables) as arguments, as in swap(x,y), in expression "swap(x,y+1)"
+  'swap(fileidx,x)': fileidx (the position of the particles in the file) can not be changed, in expression "swap(fileidx,x)"
+  'swap(userdata.t,x)': Fields of the userdata (userdata.t) can not be changed, in expression "swap(userdata.t,x)"
+  'swap(wavelength,x)': swap(..) can not be used with wavelength (which is computed from ekin; set it with "wavelength = ..." instead), in expression "swap(wavelength,x)"
+  'swap(neutron,x)': Can not swap "neutron", in expression "swap(neutron,x)" (it is not a field or variable)
+  'swap(foo,x)': Can not swap "foo", in expression "swap(foo,x)" (it is not a field or variable)
+  'rotate_x(90deg)': ok
+  'rotate_x(90)': The angle of rotate_x(..) must have a unit, as in 90deg or 90rad (not 90), in expression "rotate_x(90)"
+  'rotate_x(-90)': The angle of rotate_x(..) must have a unit, as in -90deg or -90rad (not -90), in expression "rotate_x(-90)"
+  'rotate_x(1.5)': The angle of rotate_x(..) must have a unit, as in 1.5deg or 1.5rad (not 1.5), in expression "rotate_x(1.5)"
+  'rotate_x(0x10)': The angle of rotate_x(..) must have a unit, as in 0x10 deg or 0x10 rad (not 0x10), in expression "rotate_x(0x10)"
+  'rotate_x(0)': ok
+  'rotate_x(a)': Unknown name "a", in expression "rotate_x(a)" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  'rotate_x(90deg,1)': rotate_x(..) takes one argument (an angle), in expression "rotate_x(90deg,1)"
+  'rotate_around((0,0,1),30deg)': ok
+  'rotate_around((0,0,1),30)': The angle of rotate_around(..) must have a unit, as in 30deg or 30rad (not 30), in expression "rotate_around((0,0,1),30)"
+  'rotate_around((0,0,1))': rotate_around(..) takes two arguments (an axis and an angle, as in rotate_around((0,0,1),90deg)), in expression "rotate_around((0,0,1))"
+  'rotate_frame((0,0,1),(1,0,0),(0,1,0),(0,1,0))': ok
+  'rotate_frame((0,0,1))': rotate_frame(..) takes four arguments (the vectors v, vout, u, and uout, as in rotate_frame((0,0,1),(1,0,0),(0,1,0),(0,1,0))), in expression "rotate_frame((0,0,1))"
+  'a = 1; rotate_x(a*deg)': ok
+  'rotate_x(foo)': Unknown name "foo", in expression "rotate_x(foo)" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+Trees built by hand:
+  Value(expr=Name(id='x')): ok
+  Value(expr=Name(id='foo')): Unknown name "foo", in expression "TEXT" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+  Value(expr=Call(name='cos', args=(Name(id='ux'),))): ok
+  Edit(statements=(Call(name='swap', args=(Name(id='x'), Name(id='y'))),)): ok
+  Edit(statements=(Name(id='x'),)): ok

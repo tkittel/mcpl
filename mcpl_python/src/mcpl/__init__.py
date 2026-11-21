@@ -33,7 +33,7 @@ can be found at:
      https://mctools.github.io/mcpl/usage_python/
 
 This package can be freely used as per the terms in the LICENSE file distributed with
-MCPL, also available at https://github.com/mctools/mcpl/blob/master/LICENSE .
+MCPL, also available at https://github.com/mctools/mcpl/blob/main/LICENSE .
 
 A substantial effort went into developing MCPL. If you use it for your work, we
 would appreciate it if you would cite the following reference in it:
@@ -56,7 +56,6 @@ __all__ = [
             'MCPLParticle',
             'MCPLParticleBlock',
             'ParticleEdit',
-            'ParticleFilter',
             'ParticleValue',
             'PointSet3D',
             'app_mcpltool',
@@ -108,7 +107,6 @@ _on_demand = {
     'name_helper' : '_fileops',
     'repair' : '_fileops',
     'ParticleEdit' : '_expressions',
-    'ParticleFilter' : '_expressions',
     'ParticleValue' : '_expressions',
     'app_mcpltool' : '_cli',
     'app_pymcpltool' : '_cli',
@@ -123,6 +121,7 @@ _on_demand = {
 }
 
 def __getattr__(name):
+    """Loads the other parts of the package when they are first used"""
     modname = _on_demand.get(name)
     if modname is None:
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
@@ -133,4 +132,5 @@ def __getattr__(name):
     return obj
 
 def __dir__():
+    """All names of the package, including those loaded when first used"""
     return sorted(set(globals()) | set(__all__))

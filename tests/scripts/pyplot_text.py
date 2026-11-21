@@ -42,7 +42,6 @@ from MCPLTestUtils.plots import (
     example_figures,
     hist_figure,
     internal_histogram,
-    internal_histogram2d,
 )
 
 example_file = test_data_dir.joinpath('example.mcpl')
@@ -54,19 +53,16 @@ def show(figs, backend, width=72, height=8):
                        terminal_width=width, terminal_height=height)
 
 def test_histograms():
-    h = internal_histogram(mcpl, example_file, 'ekin/MeV', logx=True, bins=50, display_by='single')
+    h = internal_histogram(mcpl, example_file, 'ekin/MeV;logx;bins=50;display_by=single')
     for backend in ('unicode','ascii'):
         show(hist_figure(mcpl,h), backend)
     #Several curves (markers and legend), and a logarithmic y axis:
-    h = internal_histogram(mcpl, example_file, 'ekin/MeV;logy', logx=True, bins=50,
-                       display_by='pdgcode')
+    h = internal_histogram(mcpl, example_file, 'ekin/MeV;logy;logx;bins=50;display_by=pdgcode')
     show(hist_figure(mcpl,h), 'unicode', height=10)
-    h = internal_histogram(mcpl, example_file, 'acos(uz)/deg', range=(0,180), bins=36,
-                       display_by='x > 0cm')
+    h = internal_histogram(mcpl, example_file, 'acos(uz)/deg;range=0:180;bins=36;display_by=x > 0cm')
     show(hist_figure(mcpl,h), 'ascii')
     #2D histogram:
-    h = internal_histogram2d(mcpl, example_file, 'x/cm', 'y/cm', bins=30,
-                         pick='pdgcode == neutron')
+    h = internal_histogram(mcpl, example_file, 'x/cm : y/cm;bins=30', edit='pdgcode == neutron')
     for backend in ('unicode','ascii'):
         show(hist_figure(mcpl,h), backend, height=12)
 
@@ -144,7 +140,7 @@ def test_tool():
     #(with the ascii backend, as in terminals which can not show Unicode):
     out = io.StringIO()
     with _forced_backend('ascii'), contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
-        mcpl.app_mcpltool(['mcpltool','-t','time/ms;logx=1;bins=20;display_by=single',
+        mcpl.app_mcpltool(['mcpltool','-t','-H','time/ms;logx=1;bins=20;display_by=single',
                            str(example_file)])
     lines = out.getvalue().splitlines()
     print(f'mcpltool -t with ascii: {len(lines)} lines, first and last:')
@@ -157,7 +153,7 @@ def test_tool():
     old = { k : os.environ.get(k) for k in env }
     os.environ.update(env)
     try:
-        for args in ( ['-t','x/cm;display_by=single'], ['-t','x/cm : y/cm'] ):
+        for args in ( ['-t','-H','x/cm;display_by=single'], ['-t','-H','x/cm : y/cm'] ):
             out = io.StringIO()
             with _forced_backend('ascii'), contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
                 mcpl.app_mcpltool(['mcpltool',*args,str(example_file)])

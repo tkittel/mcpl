@@ -30,27 +30,6 @@ from ._physics import _pdg_database
 from ._reader import MCPLFile
 
 
-class _PickedFile:
-    def __init__(self,mcplfile,pick):
-        self._f = mcplfile
-        self._flt = None
-        if pick is not None:
-            from ._expressions import _as_filter
-            self._flt = _as_filter(pick)
-        sels = [ e.expression for e in (getattr(mcplfile,'pick',None),self._flt)
-                 if e is not None ]
-        self.pick = ' and '.join( f'({e})' if len(sels) > 1 else e for e in sels )
-        if getattr(mcplfile,'edit',None) is not None:
-            self.edit = mcplfile.edit.expression
-        self.nparticles = sum( len(b) for b in self.particle_blocks )
-    def __getattr__(self,name):
-        return getattr(self._f,name)
-    @property
-    def particle_blocks(self):
-        for b in self._f.particle_blocks:
-            yield b[self._flt(b)] if self._flt is not None else b
-
-
 def _unique_count(a,weights=None):
     unique, inverse = np.unique(a, return_inverse=True)
     count = np.zeros(len(unique), int if weights is None else np.dtype(type(weights[0])))
@@ -121,29 +100,41 @@ class _StatCollector:
 _possible_std_stats = ['ekin','x','y','z','ux','uy','uz','time','weight','polx','poly','polz']
 _possible_freq_stats = ['pdgcode','userflags']
 
-def collect_stats(mcplfile,stats='all',bin_data=True,pick=None):
-    """Efficiently collect statistics from an entire file. Returns dictionary
-    with stat names as key and the collected statistics as values. If pick
-    is given (an expression or a ParticleFilter), only the picked particles
-    are included."""
-    if not isinstance(mcplfile,(MCPLFile,_PickedFile)):
+def collect_stats(mcplfile,stats='all',bin_data=True):
+    """Collect statistics of the particles of a file (a file name, or an
+    MCPLFile, whose skip, limit, and edit apply, as in
+    collect_stats(MCPLFile("f.mcpl",edit="pdgcode == neutron"))), as a
+    dictionary (printed by dump_stats)."""
+    if not isinstance(mcplfile,MCPLFile):
         #(a file name: the file is closed when done):
         with MCPLFile(mcplfile) as f:
-            return collect_stats(f,stats,bin_data,pick)
-    if pick is not None or ( isinstance(mcplfile,MCPLFile) and (
-            mcplfile.pick is not None or mcplfile.edit is not None ) ):
-        mcplfile = _PickedFile(mcplfile,pick)
-    if mcplfile.nparticles==0:
-        #(picked with the argument pick, or when the file was opened):
-        _warning("Can not calculate stats on an empty file"
-                 if not getattr(mcplfile,'pick',None) else
-                 "Can not calculate stats when no particles are picked")
+            return collect_stats(f,stats,bin_data)
+    res = _collect_stats(mcplfile,stats,bin_data)
+    if res is None:
+        _warning(_no_stats_text(mcplfile))
         return {}
+    return res
+
+def _no_stats_text( mcplfile ):
+    return ( "Can not calculate statistics for an empty file"
+             if mcplfile._nparticles_raw == 0 else
+             "Can not calculate statistics when no particles are kept" )
+
+def _collect_stats(mcplfile,stats,bin_data):
     acc = _StatsAccumulator(mcplfile,stats,bin_data)
-    if acc.needs_pass1:
+    #(the particles are only counted if their number is not known, in the
+    #first pass if there is one):
+    n = mcplfile.nparticles
+    if acc.needs_pass1 or n is None:
+        count = 0
         for pb in mcplfile.particle_blocks:
-            acc.add1(pb)
-    acc.start2(mcplfile.nparticles)
+            count += len(pb)
+            if acc.needs_pass1:
+                acc.add1(pb)
+        n = count
+    if n == 0:
+        return None
+    acc.start2(n)
     if acc.needs_pass2:
         for pb in mcplfile.particle_blocks:
             acc.add2(pb)
@@ -198,18 +189,35 @@ class _StatsAccumulator:
             #statistics for histogram ranges:
             for s in std_stats:
                 self.collected_stats[s] = _StatCollector()
-        self.needs_pass1 = bool(std_stats)
-        self.needs_pass2 = bool( (std_stats and bin_data) or freq_stats )
+        self._freq_uc = { s : ( np.asarray([],dtype=int), np.asarray([],dtype=float) )
+                          for s in freq_stats }
+        self._sumw = 0.0
+        #(the second pass is only needed for the histograms of the standard
+        #stats, whose ranges are found in the first pass):
+        self.needs_pass1 = bool( std_stats or freq_stats )
+        self.needs_pass2 = bool( std_stats and bin_data )
 
     def add1(self,pb):
         if not len(pb):
-            return#(no particles picked in this block)
+            return#(no particles kept in this block)
         vals_weight=pb.weight
         for s,sc in self.collected_stats.items():
             if s=='weight':
                 sc.add_data(vals_weight)
             else:
                 sc.add_data(getattr(pb,s),vals_weight)
+        freq_stats, freq_uc = self._freq, self._freq_uc
+        disable=[]
+        for s in freq_stats:
+            uc_block = _unique_count(getattr(pb,s),vals_weight)
+            freq_uc[s] = _merge_unique_count(freq_uc[s],uc_block)
+            if len(freq_uc[s][0])>10000:
+                _warning(f"Too many unique values in {s} field. Disabling {s} statistics")
+                disable+=[s]
+        for s in disable:
+            del freq_uc[s]
+            freq_stats.remove(s)
+        self._sumw += vals_weight.sum()
 
     def start2(self,nparticles):
         mcplfile = self._f
@@ -222,6 +230,9 @@ class _StatsAccumulator:
         self._nbins = nbins
         ranges={}
         for s,sc in self.collected_stats.items():
+            if sc['mean'] is None:
+                raise MCPLError( "Can not calculate statistics when the weights"
+                                 " of the kept particles sum to zero" )
             if self._weight_sum is None and s!='weight':
                 self._weight_sum = sc['integral']
             ranges[s] = [max(sc['min'],sc['mean']-2*sc['rms']),
@@ -231,27 +242,15 @@ class _StatsAccumulator:
         self._ranges = ranges
         self._hists={}
         self._outside={}
-        self._freq_uc={s: (np.asarray([],dtype=int),np.asarray([],dtype=float)) for s in self._freq}
-        self._sumw = 0.0
-        self.needs_weight_sum = self._weight_sum is None and not self.needs_pass2
+        #(the sum of the weights is found in the first pass, if there is one):
+        self.needs_weight_sum = self._weight_sum is None and not self.needs_pass1
 
     def add2(self,pb):
         if not len(pb):
-            return#(no particles picked in this block)
-        freq_stats, freq_uc = self._freq, self._freq_uc
+            return#(no particles kept in this block)
         ranges, nbins, hists, outside = self._ranges, self._nbins, self._hists, self._outside
         vals_weight = pb.weight
-        disable=[]
-        for s in freq_stats:
-            uc_block = _unique_count(getattr(pb,s),vals_weight)
-            freq_uc[s] = _merge_unique_count(freq_uc[s],uc_block)
-            if len(freq_uc[s][0])>10000:
-                _warning(f"Too many unique values in {s} field. Disabling {s} statistics")
-                disable+=[s]
-        for s in disable:
-            del freq_uc[s]
-            freq_stats.remove(s)
-        for s in (self._std if self._bin_data else []):
+        for s in self._std:
             vals = getattr(pb,s) if s!='weight' else vals_weight
             w = None if s=='weight' else vals_weight
             h,bins = np.histogram(vals, bins=nbins, range=ranges[s],
@@ -263,7 +262,6 @@ class _StatsAccumulator:
             out = ( vals < ranges[s][0] ) | ( vals > ranges[s][1] )
             outside[s] = outside.get(s,0.0) + float( np.count_nonzero(out)
                                                      if w is None else w[out].sum() )
-        self._sumw += pb.weight.sum()
 
     def add_weights(self,pb):
         self._sumw += pb.weight.sum()
@@ -321,12 +319,10 @@ class _StatsAccumulator:
 
         results = { 'file':{'type':'fileinfo','integral':weight_sum,'nparticles':self._n,
                             'stat_sum':dict(mcplfile.stat_sum),
+                            'stat_sum_sliced':mcplfile.stat_sum_sliced,
                             'filename':os.path.basename(os.fsdecode(mcplfile._filename))} }
-        if isinstance(mcplfile,_PickedFile):
-            if mcplfile.pick:
-                results['file']['pick'] = mcplfile.pick
-            if getattr(mcplfile,'edit',None):
-                results['file']['edit'] = mcplfile.edit
+        if mcplfile.edit is not None:
+            results['file']['edit'] = mcplfile.edit.expression
         for s,uc in freq_uc.items():
             results[s] = { 'unique_values': uc[0], 'unique_values_counts' : uc[1], 'weighted' : True, 'type':'freq' }
 
@@ -363,14 +359,17 @@ def dump_stats(stats):
     if not isinstance(stats,dict):
         stats = collect_stats(stats,bin_data=False)
     print('------------------------------------------------------------------------------')
-    if 'pick' in stats['file']:
-        print(f"pick         : {stats['file']['pick']}")
     if 'edit' in stats['file']:
         print(f"edit         : {stats['file']['edit']}")
     print(f"nparticles   : {stats['file']['nparticles']}")
     print('sum(weights) : {:g}'.format(stats['file']['integral']))
+    def fmt( v ):
+        return 'n/a' if v is None else f'{v:.15g}'
+    sliced = stats['file'].get('stat_sum_sliced',{})
     for key, val in stats['file'].get('stat_sum',{}).items():
-        print(f"stat:sum:{key} : {'n/a' if val is None else f'{val:.15g}'}")
+        s = sliced.get(key,val)
+        print(f"stat:sum:{key} : {fmt(val)}" + ( '' if s == val else
+                                                 f" (whole file), {fmt(s)} (particles used)" ))
     if set(stats).intersection(_possible_std_stats):
         print('------------------------------------------------------------------------------')
         print('             :            mean             rms             min             max')

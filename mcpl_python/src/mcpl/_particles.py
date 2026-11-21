@@ -38,7 +38,7 @@ _particles = (
     ( 11, 'e-', 'e\u207b', 1, ( ( 'electron', 'electrons' ), ) ),
     ( -11, 'e+', 'e\u207a', 3, ( ( 'positron', 'positrons' ),
                                 ( 'antielectron', 'positrons (same as positron)' ) ) ),
-    ( 13, 'mu-', '\u03bc\u207b', 5, ( ( 'muon', 'muons (negative)' ), ) ),
+    ( 13, 'mu-', '\u03bc\u207b', 5, ( ( 'muon', 'negative muons' ), ) ),
     ( -13, 'mu+', '\u03bc\u207a', 6, ( ( 'antimuon', 'antimuons (positive muons)' ), ) ),
     ( 22, 'gamma', '\u03b3', 8, ( ( 'gamma', 'gammas (photons)' ),
                                 ( 'photon', 'photons (same as gamma)' ) ) ),
@@ -78,11 +78,8 @@ _particle_names = { name : p[0] for p in _particles for name, _ in p[4] }
 def _particle_name( pdgcode ):
     return next( ( n for n, p in _particle_names.items() if p == pdgcode ), str(pdgcode) )
 
-def _particle_display_only( pdgcode ):
-    if pdgcode is None:
-        return None
-    name = _particle_name(pdgcode)
-    return name if name in _particle_names else f'pdgcode == {name}'
+def _particle_filter( pdgcode ):
+    return None if pdgcode is None else f'pdgcode == {_particle_name(pdgcode)}'
 
 def _particle_text( pdgcode ):
     name = _particle_name(pdgcode)

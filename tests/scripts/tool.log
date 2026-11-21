@@ -4,32 +4,30 @@ Running mcpltool -h
 Tool for inspecting or modifying Monte Carlo Particle List (.mcpl) files.
 
 Usage:
-  python -m mcpl [options] FILE                  Show the header and first particles
+  python -m mcpl [options] FILE                  Show the header and particles
   python -m mcpl -S [options] FILE               Summary of the particles
-  python -m mcpl -w HIST [options] FILE [...]    Histogram in a window
-  python -m mcpl -t HIST [options] FILE [...]    Histogram in the terminal
-  python -m mcpl -e [options] FILE OUT.mcpl.gz   Extract particles into a new file
+  python -m mcpl -H HIST [options] FILE [...]    Histogram in a window
+  python -m mcpl -t -H HIST [options] FILE [...] Histogram in the terminal
+  python -m mcpl -x [options] FILE OUT.mcpl.gz   Extract particles
   python -m mcpl -m OUT.mcpl.gz FILE1 FILE2 ...  Merge compatible files
-  python -m mcpl -r FILE                         Repair a file not properly closed
+  python -m mcpl -r FILE                         Repair an unclosed file
 
 Common options:
   -lN, -sN       Use only N particles, or skip the first N particles.
-  -p PICK        Only particles for which PICK is true, e.g.
-                 -p "pdgcode == neutron and ekin < 25meV".
-  -E EDIT        Change particles, e.g. -E "z += 1cm;weight *= 0.5".
-  -o FILE        Save the histogram in FILE (.png, .pdf, or .svg with -w, .txt
-                 with -t).
+  -e EDIT        Filter and change particles, e.g.
+                 -e "pdgcode == neutron; z += 1cm; ekin < 25meV".
+  -o FILE        Save the histogram in FILE (.png, .pdf, .svg, or .txt).
   -d             Dry run: do everything except writing files.
 
 Examples:
-  python -m mcpl -w "ekin/MeV;logx;display_only=neutron" file.mcpl.gz
-  python -m mcpl -e -p "pdgcode == neutron" file.mcpl.gz neutrons.mcpl.gz
+  python -m mcpl -H "ekin/MeV;logx;display_edit=pdgcode==neutron" file.mcpl.gz
+  python -m mcpl -x -e "pdgcode == neutron" file.mcpl.gz neutrons.mcpl.gz
   python -m mcpl -S file.mcpl.gz
 
 More help:
   --full-help              All options.
-  -p help, -E help, --hist-help
-                           How to write PICK, EDIT, and HIST.
+  -e help                  How to write EDIT.
+  --hist-help              How to write HIST.
 
 ----------------------------------------------
 Running mcpltool --help
@@ -37,39 +35,36 @@ Running mcpltool --help
 Tool for inspecting or modifying Monte Carlo Particle List (.mcpl) files.
 
 Usage:
-  python -m mcpl [options] FILE                  Show the header and first particles
+  python -m mcpl [options] FILE                  Show the header and particles
   python -m mcpl -S [options] FILE               Summary of the particles
-  python -m mcpl -w HIST [options] FILE [...]    Histogram in a window
-  python -m mcpl -t HIST [options] FILE [...]    Histogram in the terminal
-  python -m mcpl -e [options] FILE OUT.mcpl.gz   Extract particles into a new file
+  python -m mcpl -H HIST [options] FILE [...]    Histogram in a window
+  python -m mcpl -t -H HIST [options] FILE [...] Histogram in the terminal
+  python -m mcpl -x [options] FILE OUT.mcpl.gz   Extract particles
   python -m mcpl -m OUT.mcpl.gz FILE1 FILE2 ...  Merge compatible files
-  python -m mcpl -r FILE                         Repair a file not properly closed
+  python -m mcpl -r FILE                         Repair an unclosed file
 
 Common options:
   -lN, -sN       Use only N particles, or skip the first N particles.
-  -p PICK        Only particles for which PICK is true, e.g.
-                 -p "pdgcode == neutron and ekin < 25meV".
-  -E EDIT        Change particles, e.g. -E "z += 1cm;weight *= 0.5".
-  -o FILE        Save the histogram in FILE (.png, .pdf, or .svg with -w, .txt
-                 with -t).
+  -e EDIT        Filter and change particles, e.g.
+                 -e "pdgcode == neutron; z += 1cm; ekin < 25meV".
+  -o FILE        Save the histogram in FILE (.png, .pdf, .svg, or .txt).
   -d             Dry run: do everything except writing files.
 
 Examples:
-  python -m mcpl -w "ekin/MeV;logx;display_only=neutron" file.mcpl.gz
-  python -m mcpl -e -p "pdgcode == neutron" file.mcpl.gz neutrons.mcpl.gz
+  python -m mcpl -H "ekin/MeV;logx;display_edit=pdgcode==neutron" file.mcpl.gz
+  python -m mcpl -x -e "pdgcode == neutron" file.mcpl.gz neutrons.mcpl.gz
   python -m mcpl -S file.mcpl.gz
 
 More help:
   --full-help              All options.
-  -p help, -E help, --hist-help
-                           How to write PICK, EDIT, and HIST.
+  -e help                  How to write EDIT.
+  --hist-help              How to write HIST.
 
 ----------------------------------------------
 Running mcpltool --h
 ----------------------------------------------
-ERROR: Ambiguous option --h (could be --help, --hist-help)
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: ambiguous option: --h could match --help, --hist-help, --hist
 
 ===> Command failed!
 ----------------------------------------------
@@ -174,57 +169,50 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --n
 ----------------------------------------------
-ERROR: Ambiguous option --n (could be --no-comment, --nohead)
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: ambiguous option: --n could match --nohead, --no-comment
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --n -m --inplace
 ----------------------------------------------
-ERROR: Ambiguous option --n (could be --no-comment, --nohead)
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: ambiguous option: --n could match --nohead, --no-comment
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --ju -l2
 ----------------------------------------------
-ERROR: Do not specify -l or -s with --justhead
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -l and -s can not be used with -j
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --ju -s1
 ----------------------------------------------
-ERROR: Do not specify -l or -s with --justhead
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -l and -s can not be used with -j
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl -l2 -r
 ----------------------------------------------
-ERROR: -l can only be used when showing particles, or with -S, -w, -t, or -e.
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -l can only be used when showing particles, or with -S, -H, -t, or -x
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --v --h
 ----------------------------------------------
-ERROR: Ambiguous option --h (could be --help, --hist-help)
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: ambiguous option: --h could match --help, --hist-help, --hist
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --v --m --inplace
 ----------------------------------------------
-ERROR: -m and -v can not be used together.
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -m and -v can not be used together
 
 ===> Command failed!
 ----------------------------------------------
@@ -330,7 +318,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --mer --inpl rf16cp.mcpl
 ----------------------------------------------
-MCPL ERROR: Merging file with itself
+python -m mcpl: Merging file with itself
 
 ===> Command failed!
 ----------------------------------------------
@@ -373,7 +361,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --m --inplac rf16cp.mcpl
 ----------------------------------------------
-MCPL ERROR: Merging file with itself
+python -m mcpl: Merging file with itself
 
 ===> Command failed!
 ----------------------------------------------
@@ -416,25 +404,25 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl --merge --inplace rf16cp.mcpl
 ----------------------------------------------
-MCPL ERROR: Merging file with itself
+python -m mcpl: Merging file with itself
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool -m dupmerge.mcpl rf16cp.mcpl ./rf16cp.mcpl ../tmprundir/rf16cp.mcpl rf16cp_sl.mcpl rf16cp_hl.mcpl rf16_sl.mcpl rf16_sl.mcpl
 ----------------------------------------------
-MCPL ERROR: Merging file with itself
+python -m mcpl: Merging file with itself
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool -m --inplace dupmerge.mcpl ./dupmerge.mcpl
 ----------------------------------------------
-MCPL ERROR: can not open "dupmerge.mcpl"
+python -m mcpl: "dupmerge.mcpl" does not exist
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool -m --inplace dupmerge.mcpl dupmerge.mcpl
 ----------------------------------------------
-MCPL ERROR: can not open "dupmerge.mcpl"
+python -m mcpl: "dupmerge.mcpl" does not exist
 
 ===> Command failed!
 ----------------------------------------------
@@ -593,19 +581,97 @@ Opened MCPL file reffile_empty.mcpl.gz:
 index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]      weight       pol-x       pol-y       pol-z  userflags
 
 ----------------------------------------------
+Running mcpltool -lnone '<TESTDATADIR>/ref/reffile_5.mcpl'
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: argument -l/--limit: expected a non-negative whole number, not 'none'
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -S -l5 '<TESTDATADIR>/ref/ref_statsum.mcpl.gz'
+----------------------------------------------
+------------------------------------------------------------------------------
+nparticles   : 5
+sum(weights) : 16.1467
+stat:sum:BLA : 5 (whole file), 0.25 (particles used)
+stat:sum:some_stat_key : 1.23456789123457e-201 (whole file), 6.17283945617284e-203 (particles used)
+------------------------------------------------------------------------------
+             :            mean             rms             min             max
+------------------------------------------------------------------------------
+ekin   [MeV] :         6.60615          1.4765         1.41688         9.11656
+x       [cm] :        -44.8393          19.929        -72.5537          83.239
+y       [cm] :          20.659          23.219         2.58648         60.8354
+z       [cm] :         33.5727           42.17        -68.6642         67.8224
+ux           :               0               0               0               0
+uy           :               0               0               0               0
+uz           :               1               0               1               1
+time    [ms] :         28.9461          7.9945          12.979         60.6969
+weight       :         3.22935          2.3441        0.172843         6.37915
+polx         :               0               0               0               0
+poly         :               0               0               0               0
+polz         :               0               0               0               0
+------------------------------------------------------------------------------
+pdgcode      :        2112 (n)               9.91087 (61.38%)
+                        22 (gamma)           6.23587 (38.62%)
+                     [ values ]             [ weighted counts ]
+------------------------------------------------------------------------------
+userflags    :           0 (0x00000000)      16.1467 (100.00%)
+                     [ values ]             [ weighted counts ]
+------------------------------------------------------------------------------
+
+----------------------------------------------
+Running mcpltool -S -e 'fileidx < 7' '<TESTDATADIR>/ref/ref_statsum.mcpl.gz'
+----------------------------------------------
+------------------------------------------------------------------------------
+edit         : fileidx<7
+nparticles   : 7
+sum(weights) : 24.555
+stat:sum:BLA : 5 (whole file), n/a (particles used)
+stat:sum:some_stat_key : 1.23456789123457e-201 (whole file), n/a (particles used)
+------------------------------------------------------------------------------
+             :            mean             rms             min             max
+------------------------------------------------------------------------------
+ekin   [MeV] :         6.99591          1.3148         1.41688         9.11656
+x       [cm] :        -27.6335           31.57        -72.5537          83.239
+y       [cm] :         41.9935          41.592        -43.3371          94.555
+z       [cm] :         8.21209          49.074        -68.6642         67.8224
+ux           :               0               0               0               0
+uy           :               0               0               0               0
+uz           :               1               0               1               1
+time    [ms] :         38.2006          15.718          12.979         91.9026
+weight       :         3.50786          2.7592        0.172843         7.70144
+polx         :               0               0               0               0
+poly         :               0               0               0               0
+polz         :               0               0               0               0
+------------------------------------------------------------------------------
+pdgcode      :        2112 (n)               18.3192 (74.60%)
+                        22 (gamma)           6.23587 (25.40%)
+                     [ values ]             [ weighted counts ]
+------------------------------------------------------------------------------
+userflags    :           0 (0x00000000)       24.555 (100.00%)
+                     [ values ]             [ weighted counts ]
+------------------------------------------------------------------------------
+
+----------------------------------------------
+Running mcpltool -S -s1000 '<TESTDATADIR>/ref/ref_statsum.mcpl.gz'
+----------------------------------------------
+python -m mcpl: Can not calculate statistics when no particles are kept
+
+===> Command failed!
+----------------------------------------------
 Running mcpltool -m --inplace rf5cp.mcpl '<TESTDATADIR>/ref/reffile_5.mcpl.gz'
 ----------------------------------------------
 
 ----------------------------------------------
 Running mcpltool -m --inpla rf5cp.mcpl.gz '<TESTDATADIR>/ref/reffile_5.mcpl'
 ----------------------------------------------
-MCPL ERROR: direct modification of gzipped files is not supported.
+python -m mcpl: direct modification of gzipped files is not supported.
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool -m --inplac rf5cp.mcpl.gz '<TESTDATADIR>/ref/reffile_5.mcpl.gz'
 ----------------------------------------------
-MCPL ERROR: direct modification of gzipped files is not supported.
+python -m mcpl: direct modification of gzipped files is not supported.
 
 ===> Command failed!
 ----------------------------------------------
@@ -689,7 +755,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool --r rfcrash.mcpl
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -731,7 +797,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rfcrash.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: Input file is indeed broken, but must be gunzipped before it can be repaired.
+python -m mcpl: Input file is indeed broken, but must be gunzipped before it can be repaired.
 
 ===> Command failed!
 ----------------------------------------------
@@ -773,7 +839,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rf16cp.mcpl
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -807,7 +873,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rfempty.mcpl
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -869,7 +935,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rfempty.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -963,7 +1029,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rfcrash_0p4.mcpl
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -1045,7 +1111,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rfcrash_8p7.mcpl
 ----------------------------------------------
-MCPL ERROR: File does not appear to be broken.
+python -m mcpl: File does not appear to be broken.
 
 ===> Command failed!
 ----------------------------------------------
@@ -1309,7 +1375,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool -r rftrunc.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: File must be gunzipped before it can be checked and possibly repaired.
+python -m mcpl: File must be gunzipped before it can be checked and possibly repaired.
 
 ===> Command failed!
 ----------------------------------------------
@@ -1355,144 +1421,181 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool fake.mcpl
 ----------------------------------------------
-MCPL ERROR: "fake.mcpl" is not an MCPL file
+python -m mcpl: "fake.mcpl" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool fake.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "fake.mcpl.gz" is too short to be an MCPL file
+python -m mcpl: "fake.mcpl.gz" is too short to be an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool fake2.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "fake2.mcpl.gz" is not an MCPL file
+python -m mcpl: "fake2.mcpl.gz" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e miscphys.mcpl.gz extracted_0
+Running mcpltool -x miscphys.mcpl.gz extracted_0
 ----------------------------------------------
 MCPL: Successfully extracted 195 / 195 particles from miscphys.mcpl.gz into extracted_0.mcpl
 
 ----------------------------------------------
-Running mcpltool -e miscphys.mcpl.gz extracted_0
+Running mcpltool -x miscphys.mcpl.gz extracted_0
 ----------------------------------------------
-ERROR: The output file "extracted_0.mcpl" already exists.
-
-Run with -h or --help for usage information
+python -m mcpl: The output file "extracted_0.mcpl" already exists
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == 2112' --no-comment miscphys.mcpl.gz extracted_1.mcpl.gz
+Running mcpltool --extract -e 'pdgcode == 2112' --no-comment miscphys.mcpl.gz extracted_1.mcpl.gz
 ----------------------------------------------
 MCPL: Compressing file extracted_1.mcpl
 MCPL: Compressed file into extracted_1.mcpl.gz
 MCPL: Successfully extracted 15 / 195 particles from miscphys.mcpl.gz into extracted_1.mcpl.gz
 
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == -11' --no-comment miscphys.mcpl.gz extracted_2.mcpl.gz
+Running mcpltool --extract -e 'pdgcode == -11' --no-comment miscphys.mcpl.gz extracted_2.mcpl.gz
 ----------------------------------------------
 MCPL: Compressing file extracted_2.mcpl
 MCPL: Compressed file into extracted_2.mcpl.gz
 MCPL: Successfully extracted 10 / 195 particles from miscphys.mcpl.gz into extracted_2.mcpl.gz
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == -1000020040' --no-comment miscphysnogz.mcpl extracted_3.mcpl.gz
+Running mcpltool -x -e 'pdgcode == -1000020040' --no-comment miscphysnogz.mcpl extracted_3.mcpl.gz
 ----------------------------------------------
 MCPL: Compressing file extracted_3.mcpl
 MCPL: Compressed file into extracted_3.mcpl.gz
 MCPL: Successfully extracted 5 / 195 particles from miscphysnogz.mcpl into extracted_3.mcpl.gz
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 1000922350' --no-comment miscphys.mcpl.gz extracted_4.mcpl.gz
+Running mcpltool -x -e 'pdgcode == 1000922350' --no-comment miscphys.mcpl.gz extracted_4.mcpl.gz
 ----------------------------------------------
 MCPL: Compressing file extracted_4.mcpl
 MCPL: Compressed file into extracted_4.mcpl.gz
 MCPL: Successfully extracted 5 / 195 particles from miscphys.mcpl.gz into extracted_4.mcpl.gz
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 111' -l999999 -s150 --no-comment miscphysnogz.mcpl extracted_5.mcpl.gz
+Running mcpltool -x -e 'pdgcode == 111' -l999999 -s150 --no-comment miscphysnogz.mcpl extracted_5.mcpl.gz
 ----------------------------------------------
 MCPL: Compressing file extracted_5.mcpl
 MCPL: Compressed file into extracted_5.mcpl.gz
 MCPL: Successfully extracted 5 / 195 particles from miscphysnogz.mcpl into extracted_5.mcpl.gz
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 0' miscphysnogz.mcpl badpdg.mcpl
+Running mcpltool -x -e 'pdgcode == 0' miscphysnogz.mcpl badpdg.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 0 / 195 particles from miscphysnogz.mcpl into badpdg.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 99999999999999999999' miscphysnogz.mcpl badpdg.mcpl
+Running mcpltool -x -e 'pdgcode == 99999999999999999999' miscphysnogz.mcpl badpdg.mcpl
 ----------------------------------------------
-ERROR: The integer 99999999999999999999 is too large (integers must fit in 64 bits) in expression "pdgcode == 99999999999999999999"
-
-Run with "-p help" for how to pick particles with expressions
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: The integer 99999999999999999999 is too large (integers must fit in 64 bits), in expression "pdgcode == 99999999999999999999"
+Run with "-e help" for how to write edit expressions
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool rf16cp.mcpl -l99999999999999999999
 ----------------------------------------------
-ERROR: Bad option: expected number
-
-Run with -h or --help for usage information
-
-===> Command failed!
-----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 022' --no-comment miscphys.mcpl.gz extracted_6.mcpl.gz
-----------------------------------------------
-ERROR: Invalid number 022 (integers can not start with 0) in expression "pdgcode == 022"
-
-Run with "-p help" for how to pick particles with expressions
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: argument -l/--limit: expected a non-negative whole number, not '99999999999999999999'
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e miscphys.mcpl.gz dirout.mcpl.gz
+Running mcpltool -x -e 'pdgcode == 022' --no-comment miscphys.mcpl.gz extracted_6.mcpl.gz
 ----------------------------------------------
-ERROR: The output file "dirout.mcpl.gz" already exists.
-
-Run with -h or --help for usage information
-
-===> Command failed!
-----------------------------------------------
-Running mcpltool -e -p 'pdgcode == abc' miscphysnogz.mcpl badpdg.mcpl
-----------------------------------------------
-ERROR: Unknown name "abc" in expression "pdgcode == abc" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-
-Run with "-p help" for how to pick particles with expressions
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: Invalid number 022 (integers can not start with 0), in expression "pdgcode == 022"
+Run with "-e help" for how to write edit expressions
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == Neutron' miscphysnogz.mcpl badpdg.mcpl
+Running mcpltool -x miscphys.mcpl.gz dirout.mcpl.gz
 ----------------------------------------------
-ERROR: Unknown name "Neutron" in expression "pdgcode == Neutron" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-
-Run with "-p help" for how to pick particles with expressions
+python -m mcpl: The output file "dirout.mcpl.gz" already exists
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == neutron' miscphysnogz.mcpl extracted_names_1.mcpl
+Running mcpltool -x -e 'pdgcode == abc' miscphysnogz.mcpl badpdg.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: Unknown name "abc", in expression "pdgcode == abc" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+Run with "-e help" for how to write edit expressions
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -x -e 'pdgcode == Neutron' miscphysnogz.mcpl badpdg.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: Unknown name "Neutron", in expression "pdgcode == Neutron" (did you mean neutron?)
+Run with "-e help" for how to write edit expressions
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -x -e 'pdgcode == neutron' miscphysnogz.mcpl extracted_names_1.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphysnogz.mcpl into extracted_names_1.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == antiproton' -l200 miscphysnogz.mcpl extracted_names_2.mcpl
+Running mcpltool -x -e 'rotate_y(90deg); x > 0cm; weight *= 2' --no-comment miscphysnogz.mcpl extracted_rotated.mcpl
+----------------------------------------------
+MCPL: Successfully extracted 65 / 195 particles from miscphysnogz.mcpl into extracted_rotated.mcpl
+
+----------------------------------------------
+Running mcpltool -n -l3 extracted_rotated.mcpl
+----------------------------------------------
+Opened MCPL file extracted_rotated.mcpl:
+index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]      weight       pol-x       pol-y       pol-z  userflags
+    0        2112        6000          10           0           0           0          -1           0           0           2           0           1           0 0x00000000
+    1        2112        6000          10           0           0           0           1           0           0           2           0           0           0 0xdeadbeef
+    2        2112  2.5248e-08          10           0           0           0          -1           0       60000           2           0           0           0 0x00000000
+
+----------------------------------------------
+Running mcpltool -e miscphysnogz.mcpl old.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -e takes an edit expression (to extract particles, use -x)
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -e -p2112 miscphysnogz.mcpl old.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -e takes an edit expression (to extract particles, use -x)
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -x -p2112 miscphysnogz.mcpl old.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == 2112")
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -x -p 'pdgcode == 22' miscphysnogz.mcpl old.mcpl
+----------------------------------------------
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+
+===> Command failed!
+----------------------------------------------
+Running mcpltool -x -e 'pdgcode == antiproton' -l200 miscphysnogz.mcpl extracted_names_2.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 5 / 195 particles from miscphysnogz.mcpl into extracted_names_2.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == photon' miscphysnogz.mcpl extracted_names_3.mcpl
+Running mcpltool -x -e 'pdgcode == photon' miscphysnogz.mcpl extracted_names_3.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphysnogz.mcpl into extracted_names_3.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == antielectron' miscphysnogz.mcpl extracted_names_4.mcpl
+Running mcpltool -x -e 'pdgcode == antielectron' miscphysnogz.mcpl extracted_names_4.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 195 particles from miscphysnogz.mcpl into extracted_names_4.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == -11' miscphysnogz.mcpl extracted_names_5.mcpl
+Running mcpltool -x -e 'pdgcode == -11' miscphysnogz.mcpl extracted_names_5.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 195 particles from miscphysnogz.mcpl into extracted_names_5.mcpl
 
@@ -1748,17 +1851,17 @@ Running mcpltool --merge --inplace extracted_1.mcpl extracted_3.mcpl.gz extracte
 
 ===> Checking that extracted_1.mcpl and merged_1to5_new_fileb.mcpl have identical contents.
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == 2112' --no-comment miscphysnogz.mcpl extracted_1_new.mcpl
+Running mcpltool --extract -e 'pdgcode == 2112' --no-comment miscphysnogz.mcpl extracted_1_new.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphysnogz.mcpl into extracted_1_new.mcpl
 
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == -11' --no-comment miscphysnogz.mcpl extracted_2_new.mcpl
+Running mcpltool --extract -e 'pdgcode == -11' --no-comment miscphysnogz.mcpl extracted_2_new.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 195 particles from miscphysnogz.mcpl into extracted_2_new.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 1000922350' --no-comment miscphysnogz.mcpl extracted_4_new.mcpl
+Running mcpltool -x -e 'pdgcode == 1000922350' --no-comment miscphysnogz.mcpl extracted_4_new.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 5 / 195 particles from miscphysnogz.mcpl into extracted_4_new.mcpl
 
@@ -1769,17 +1872,13 @@ Running mcpltool --merge merged_1to5_new_filec.mcpl extracted_1_new.mcpl extract
 ----------------------------------------------
 Running mcpltool --merge merged_1to5_new_filec.mcpl.gz extracted_1_new.mcpl extracted_2_new.mcpl extracted_3.mcpl extracted_4_new.mcpl extracted_5.mcpl
 ----------------------------------------------
-ERROR: The output file "merged_1to5_new_filec.mcpl.gz" can not be written, since "merged_1to5_new_filec.mcpl" (which it is compressed from) already exists.
-
-Run with -h or --help for usage information
+python -m mcpl: The output file "merged_1to5_new_filec.mcpl.gz" can not be written, since "merged_1to5_new_filec.mcpl" (which it is compressed from) already exists
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge merged_1to5_new_filec.gz extracted_1_new.mcpl extracted_2_new.mcpl extracted_3.mcpl extracted_4_new.mcpl extracted_5.mcpl
 ----------------------------------------------
-ERROR: Output file names ending with .gz must end with .mcpl.gz (not "merged_1to5_new_filec.gz").
-
-Run with -h or --help for usage information
+python -m mcpl: Output file names ending with .gz must end with .mcpl.gz (not "merged_1to5_new_filec.gz")
 
 ===> Command failed!
 ----------------------------------------------
@@ -1798,37 +1897,33 @@ Running mcpltool --merge --inplace extracted_1_new.mcpl extracted_2_new.mcpl ext
 ----------------------------------------------
 Running mcpltool --merge extracted_1.mcpl extracted_2.mcpl
 ----------------------------------------------
-ERROR: The output file "extracted_1.mcpl" already exists.
-
-Run with -h or --help for usage information
+python -m mcpl: The output file "extracted_1.mcpl" already exists
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge --inplace extracted_1.mcpl
 ----------------------------------------------
-ERROR: Too few arguments for --merge.
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: too few arguments for -m
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge newfile.mcpl
 ----------------------------------------------
-ERROR: Too few arguments for --merge.
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: too few arguments for -m
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge --inplace rf16cp_fmt2.mcpl '<TESTDATADIR>/ref/reffile_16.mcpl'
 ----------------------------------------------
-MCPL ERROR: Attempting to merge incompatible files (can not mix MCPL format versions when merging inplace)
+python -m mcpl: Attempting to merge incompatible files (can not mix MCPL format versions when merging inplace)
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge --inplace '<TESTDATADIR>/ref/reffile_16.mcpl' rf16cp_fmt2.mcpl
 ----------------------------------------------
-MCPL ERROR: Attempting to merge incompatible files (can not mix MCPL format versions when merging inplace)
+python -m mcpl: Attempting to merge incompatible files (can not mix MCPL format versions when merging inplace)
 
 ===> Command failed!
 ----------------------------------------------
@@ -1874,32 +1969,32 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
     9        2112       1.234           0           0        0.04        0.04           0      0.9992           0           1       -0.04           0           0 0xdeadbeef
 
 ----------------------------------------------
-Running mcpltool -e difficult_unitvector.mcpl extracted_all -l0 --preventcomment
+Running mcpltool -x difficult_unitvector.mcpl extracted_all -l0 --no-comment
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 10 particles from difficult_unitvector.mcpl into extracted_all.mcpl
 
 ----------------------------------------------
-Running mcpltool -e difficult_unitvector.mcpl extracted_none -s999999999 --preventcomment
+Running mcpltool -x difficult_unitvector.mcpl extracted_none -s999999999 --no-comment
 ----------------------------------------------
 MCPL: Successfully extracted 0 / 10 particles from difficult_unitvector.mcpl into extracted_none.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -l3 -s2 -p 'pdgcode == neutron' miscphysnogz.mcpl extracted_comment_1.mcpl
+Running mcpltool -x -l3 -s2 -e 'pdgcode == neutron' miscphysnogz.mcpl extracted_comment_1.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 3 / 195 particles from miscphysnogz.mcpl into extracted_comment_1.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == -11' miscphysnogz.mcpl extracted_comment_2.mcpl
+Running mcpltool -x -e 'pdgcode == -11' miscphysnogz.mcpl extracted_comment_2.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 195 particles from miscphysnogz.mcpl into extracted_comment_2.mcpl
 
 ----------------------------------------------
-Running mcpltool -e miscphysnogz.mcpl extracted_comment_3.mcpl
+Running mcpltool -x miscphysnogz.mcpl extracted_comment_3.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 195 / 195 particles from miscphysnogz.mcpl into extracted_comment_3.mcpl
 
 ----------------------------------------------
-Running mcpltool -e --no-comment -p 'pdgcode == 22' miscphysnogz.mcpl extracted_comment_4.mcpl
+Running mcpltool -x --no-comment -e 'pdgcode == 22' miscphysnogz.mcpl extracted_comment_4.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphysnogz.mcpl into extracted_comment_4.mcpl
 
@@ -1911,14 +2006,14 @@ Opened MCPL file extracted_comment_1.mcpl:
   Basic info
     Format             : MCPL-3
     No. of particles   : 3
-    Header storage     : 222 bytes
+    Header storage     : 220 bytes
     Data storage       : 156 bytes
 
   Custom meta data
     Source             : "ESS/dgcode/MCPLTests/miscphys"
     Number of comments : 2
           -> comment 0 : "A simple file with various particle species intended as test input."
-          -> comment 1 : "mcpltool: extracted particles with -l3 -s2 -p "pdgcode == neutron""
+          -> comment 1 : "mcpltool: extracted particles with -l3 -s2 -e "pdgcode==neutron""
     Number of blobs    : 0
 
   Particle data format
@@ -1939,14 +2034,14 @@ Opened MCPL file extracted_comment_2.mcpl:
   Basic info
     Format             : MCPL-3
     No. of particles   : 10
-    Header storage     : 210 bytes
+    Header storage     : 213 bytes
     Data storage       : 520 bytes
 
   Custom meta data
     Source             : "ESS/dgcode/MCPLTests/miscphys"
     Number of comments : 2
           -> comment 0 : "A simple file with various particle species intended as test input."
-          -> comment 1 : "mcpltool: extracted particles with -p "pdgcode == -11""
+          -> comment 1 : "mcpltool: extracted particles with -e "pdgcode==positron""
     Number of blobs    : 0
 
   Particle data format
@@ -2017,61 +2112,116 @@ Opened MCPL file extracted_comment_4.mcpl:
 ----------------------------------------------
 Running mcpltool --no-comment miscphysnogz.mcpl
 ----------------------------------------------
-ERROR: --no-comment can only be used with -e.
-
-Run with -h or --help for usage information
+usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+python -m mcpl: error: --no-comment can only be used with -x
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == neutron' -s5 miscphysnogz.mcpl extracted_comment_5.mcpl
+Running mcpltool -x -e 'pdgcode == neutron' -s5 miscphysnogz.mcpl extracted_comment_5.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 10 / 195 particles from miscphysnogz.mcpl into extracted_comment_5.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == neutron' -l5 miscphysnogz.mcpl extracted_comment_6.mcpl
+Running mcpltool -x -e 'pdgcode == neutron' -l5 miscphysnogz.mcpl extracted_comment_6.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 5 / 195 particles from miscphysnogz.mcpl into extracted_comment_6.mcpl
 
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == 2112' miscphys.mcpl.gz extracted_comment_7.mcpl
+Running mcpltool -x -e 'pdgcode == 2112' miscphys.mcpl.gz extracted_comment_7.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphys.mcpl.gz into extracted_comment_7.mcpl
 
 ----------------------------------------------
 Running mcpltool --merge merged_comment_1.mcpl extracted_comment_1.mcpl extracted_comment_5.mcpl
 ----------------------------------------------
-ERROR: Requested files are incompatible for merge as they have different header info (comment 1 differs).
-
-Run with -h or --help for usage information
+python -m mcpl: The files can not be merged: comment 1 differs
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool --merge merged_comment_2.mcpl extracted_comment_7.mcpl extracted_comment_6.mcpl
 ----------------------------------------------
-ERROR: Requested files are incompatible for merge as they have different header info (comment 1 differs).
-
-Run with -h or --help for usage information
+python -m mcpl: The files can not be merged: comment 1 differs
 
 ===> Command failed!
 ----------------------------------------------
-Running mcpltool -e -p 'pdgcode == neutron' miscphys.mcpl.gz extracted_comment_8.mcpl
+Running mcpltool -x -e 'pdgcode == neutron' miscphys.mcpl.gz extracted_comment_8.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 15 / 195 particles from miscphys.mcpl.gz into extracted_comment_8.mcpl
 
 ----------------------------------------------
 Running mcpltool --merge merged_comment_3.mcpl extracted_comment_7.mcpl extracted_comment_8.mcpl
 ----------------------------------------------
-ERROR: Requested files are incompatible for merge as they have different header info (comment 1 differs).
 
-Run with -h or --help for usage information
-
-===> Command failed!
 ----------------------------------------------
 Running mcpltool -j merged_comment_3.mcpl
 ----------------------------------------------
-MCPL ERROR: can not open "merged_comment_3.mcpl"
+Opened MCPL file merged_comment_3.mcpl:
 
-===> Command failed!
+  Basic info
+    Format             : MCPL-3
+    No. of particles   : 30
+    Header storage     : 212 bytes
+    Data storage       : 1560 bytes
+
+  Custom meta data
+    Source             : "ESS/dgcode/MCPLTests/miscphys"
+    Number of comments : 2
+          -> comment 0 : "A simple file with various particle species intended as test input."
+          -> comment 1 : "mcpltool: extracted particles with -e "pdgcode==neutron""
+    Number of blobs    : 0
+
+  Particle data format
+    User flags         : yes
+    Polarisation info  : yes
+    Fixed part. type   : no
+    Fixed part. weight : no
+    FP precision       : single
+    Endianness         : little
+    Storage            : 52 bytes/particle
+
+
+----------------------------------------------
+Running mcpltool -x -e '(pdgcode==2112) and ekin>5000eV' miscphys.mcpl.gz extracted_comment_9.mcpl
+----------------------------------------------
+MCPL: Successfully extracted 5 / 195 particles from miscphys.mcpl.gz into extracted_comment_9.mcpl
+
+----------------------------------------------
+Running mcpltool -x -e 'pdgcode == neutron and ekin > 5keV' miscphys.mcpl.gz extracted_comment_10.mcpl
+----------------------------------------------
+MCPL: Successfully extracted 5 / 195 particles from miscphys.mcpl.gz into extracted_comment_10.mcpl
+
+----------------------------------------------
+Running mcpltool --merge merged_comment_4.mcpl extracted_comment_9.mcpl extracted_comment_10.mcpl
+----------------------------------------------
+
+----------------------------------------------
+Running mcpltool -j merged_comment_4.mcpl
+----------------------------------------------
+Opened MCPL file merged_comment_4.mcpl:
+
+  Basic info
+    Format             : MCPL-3
+    No. of particles   : 10
+    Header storage     : 226 bytes
+    Data storage       : 520 bytes
+
+  Custom meta data
+    Source             : "ESS/dgcode/MCPLTests/miscphys"
+    Number of comments : 2
+          -> comment 0 : "A simple file with various particle species intended as test input."
+          -> comment 1 : "mcpltool: extracted particles with -e "pdgcode==neutron and ekin>5keV""
+    Number of blobs    : 0
+
+  Particle data format
+    User flags         : yes
+    Polarisation info  : yes
+    Fixed part. type   : no
+    Fixed part. weight : no
+    FP precision       : single
+    Endianness         : little
+    Storage            : 52 bytes/particle
+
+
 ----------------------------------------------
 Running mcpltool -m extracted_recombined extracted_none.mcpl extracted_all.mcpl
 ----------------------------------------------
@@ -2133,7 +2283,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool --extract -l7 statsum_copy.mcpl.gz statsum_extract2.mcpl
 ----------------------------------------------
-MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.07)
 MCPL: Successfully extracted 7 / 100 particles from statsum_copy.mcpl.gz into statsum_extract2.mcpl
 
 ----------------------------------------------
@@ -2150,8 +2300,8 @@ Opened MCPL file statsum_extract2.mcpl:
   Custom meta data
     Source             : "my_cool_program_name"
     Number of comments : 5
-          -> comment 0 : "stat:sum:BLA:                      -1"
-          -> comment 1 : "stat:sum:some_stat_key:                      -1"
+          -> comment 0 : "stat:sum:BLA:     0.35000000000000003"
+          -> comment 1 : "stat:sum:some_stat_key: 8.6419752386419757e-203"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
           -> comment 4 : "mcpltool: extracted particles with -l7"
@@ -2178,7 +2328,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool --extract -s30 statsum_copy.mcpl.gz statsum_extract3.mcpl
 ----------------------------------------------
-MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.7)
 MCPL: Successfully extracted 70 / 100 particles from statsum_copy.mcpl.gz into statsum_extract3.mcpl
 
 ----------------------------------------------
@@ -2195,8 +2345,8 @@ Opened MCPL file statsum_extract3.mcpl:
   Custom meta data
     Source             : "my_cool_program_name"
     Number of comments : 5
-          -> comment 0 : "stat:sum:BLA:                      -1"
-          -> comment 1 : "stat:sum:some_stat_key:                      -1"
+          -> comment 0 : "stat:sum:BLA:                     3.5"
+          -> comment 1 : "stat:sum:some_stat_key: 8.6419752386419739e-202"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
           -> comment 4 : "mcpltool: extracted particles with -s30"
@@ -2226,7 +2376,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool --extract -l4 -s20 statsum_copy.mcpl.gz statsum_extract4.mcpl
 ----------------------------------------------
-MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.04)
 MCPL: Successfully extracted 4 / 100 particles from statsum_copy.mcpl.gz into statsum_extract4.mcpl
 
 ----------------------------------------------
@@ -2243,8 +2393,8 @@ Opened MCPL file statsum_extract4.mcpl:
   Custom meta data
     Source             : "my_cool_program_name"
     Number of comments : 5
-          -> comment 0 : "stat:sum:BLA:                      -1"
-          -> comment 1 : "stat:sum:some_stat_key:                      -1"
+          -> comment 0 : "stat:sum:BLA:                     0.2"
+          -> comment 1 : "stat:sum:some_stat_key: 4.9382715649382713e-203"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
           -> comment 4 : "mcpltool: extracted particles with -l4 -s20"
@@ -2315,7 +2465,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool --extract -l40 -s1 statsum_copy.mcpl.gz statsum_extract5.mcpl
 ----------------------------------------------
-MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.4)
 MCPL: Successfully extracted 40 / 100 particles from statsum_copy.mcpl.gz into statsum_extract5.mcpl
 
 ----------------------------------------------
@@ -2332,8 +2482,8 @@ Opened MCPL file statsum_extract5.mcpl:
   Custom meta data
     Source             : "my_cool_program_name"
     Number of comments : 5
-          -> comment 0 : "stat:sum:BLA:                      -1"
-          -> comment 1 : "stat:sum:some_stat_key:                      -1"
+          -> comment 0 : "stat:sum:BLA:                       2"
+          -> comment 1 : "stat:sum:some_stat_key: 4.9382715649382716e-202"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
           -> comment 4 : "mcpltool: extracted particles with -l40 -s1"
@@ -2361,9 +2511,9 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
     9          22      9.3082     -92.144     -12.472      86.367           0           0           1      72.095      2.8501
 
 ----------------------------------------------
-Running mcpltool -e -l40 -s1 -p 'pdgcode == 22' statsum_copy.mcpl.gz statsum_extract5photons.mcpl
+Running mcpltool -x -l40 -s1 -e 'pdgcode == 22' statsum_copy.mcpl.gz statsum_extract5photons.mcpl
 ----------------------------------------------
-MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.4)
 MCPL: Successfully extracted 21 / 100 particles from statsum_copy.mcpl.gz into statsum_extract5photons.mcpl
 
 ----------------------------------------------
@@ -2374,17 +2524,17 @@ Opened MCPL file statsum_extract5photons.mcpl:
   Basic info
     Format             : MCPL-3
     No. of particles   : 21
-    Header storage     : 267 bytes
+    Header storage     : 268 bytes
     Data storage       : 756 bytes
 
   Custom meta data
     Source             : "my_cool_program_name"
     Number of comments : 5
-          -> comment 0 : "stat:sum:BLA:                      -1"
-          -> comment 1 : "stat:sum:some_stat_key:                      -1"
+          -> comment 0 : "stat:sum:BLA:                       2"
+          -> comment 1 : "stat:sum:some_stat_key: 4.9382715649382716e-202"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
-          -> comment 4 : "mcpltool: extracted particles with -l40 -s1 -p "pdgcode == 22""
+          -> comment 4 : "mcpltool: extracted particles with -l40 -s1 -e "pdgcode==gamma""
     Number of blobs    : 0
 
   Particle data format
@@ -2409,7 +2559,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
     9          22      1.7629      90.021     -89.494      4.3127           0           0           1      24.006        7.98
 
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == 22' statsum_copy.mcpl.gz statsum_extractphotons_all.mcpl
+Running mcpltool --extract -e 'pdgcode == 22' statsum_copy.mcpl.gz statsum_extractphotons_all.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 50 / 100 particles from statsum_copy.mcpl.gz into statsum_extractphotons_all.mcpl
 
@@ -2421,7 +2571,7 @@ Opened MCPL file statsum_extractphotons_all.mcpl:
   Basic info
     Format             : MCPL-3
     No. of particles   : 50
-    Header storage     : 258 bytes
+    Header storage     : 259 bytes
     Data storage       : 1800 bytes
 
   Custom meta data
@@ -2431,7 +2581,7 @@ Opened MCPL file statsum_extractphotons_all.mcpl:
           -> comment 1 : "stat:sum:some_stat_key: 1.2345678912345678e-201"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
-          -> comment 4 : "mcpltool: extracted particles with -p "pdgcode == 22""
+          -> comment 4 : "mcpltool: extracted particles with -e "pdgcode==gamma""
     Number of blobs    : 0
 
   Particle data format
@@ -2456,7 +2606,7 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
     9          22      1.7629      90.021     -89.494      4.3127           0           0           1      24.006        7.98
 
 ----------------------------------------------
-Running mcpltool --extract -p 'pdgcode == 22' -l400 statsum_copy.mcpl.gz statsum_extractphotons_all2.mcpl
+Running mcpltool --extract -e 'pdgcode == 22' -l400 statsum_copy.mcpl.gz statsum_extractphotons_all2.mcpl
 ----------------------------------------------
 MCPL: Successfully extracted 50 / 100 particles from statsum_copy.mcpl.gz into statsum_extractphotons_all2.mcpl
 
@@ -2468,7 +2618,7 @@ Opened MCPL file statsum_extractphotons_all2.mcpl:
   Basic info
     Format             : MCPL-3
     No. of particles   : 50
-    Header storage     : 264 bytes
+    Header storage     : 265 bytes
     Data storage       : 1800 bytes
 
   Custom meta data
@@ -2478,7 +2628,7 @@ Opened MCPL file statsum_extractphotons_all2.mcpl:
           -> comment 1 : "stat:sum:some_stat_key: 1.2345678912345678e-201"
           -> comment 2 : "Some comment."
           -> comment 3 : "Another comment."
-          -> comment 4 : "mcpltool: extracted particles with -l400 -p "pdgcode == 22""
+          -> comment 4 : "mcpltool: extracted particles with -l400 -e "pdgcode==gamma""
     Number of blobs    : 0
 
   Particle data format
@@ -2505,61 +2655,61 @@ index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux   
 ----------------------------------------------
 Running mcpltool reffile_bad1.mcpl
 ----------------------------------------------
-MCPL ERROR: "reffile_bad1.mcpl" is not an MCPL file
+python -m mcpl: "reffile_bad1.mcpl" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad2.mcpl
 ----------------------------------------------
-MCPL ERROR: "reffile_bad2.mcpl" is in format MCPL-1, which this release of MCPL does not support
+python -m mcpl: "reffile_bad2.mcpl" is in format MCPL-1, which this release of MCPL does not support
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad3.mcpl
 ----------------------------------------------
-MCPL ERROR: "reffile_bad3.mcpl" is in format MCPL-999, which this release of MCPL does not support
+python -m mcpl: "reffile_bad3.mcpl" is in format MCPL-999, which this release of MCPL does not support
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad4.mcpl
 ----------------------------------------------
-MCPL ERROR: "reffile_bad4.mcpl" is not an MCPL file
+python -m mcpl: "reffile_bad4.mcpl" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad1.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "reffile_bad1.mcpl.gz" is not an MCPL file
+python -m mcpl: "reffile_bad1.mcpl.gz" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad2.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "reffile_bad2.mcpl.gz" is in format MCPL-1, which this release of MCPL does not support
+python -m mcpl: "reffile_bad2.mcpl.gz" is in format MCPL-1, which this release of MCPL does not support
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad3.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "reffile_bad3.mcpl.gz" is in format MCPL-999, which this release of MCPL does not support
+python -m mcpl: "reffile_bad3.mcpl.gz" is in format MCPL-999, which this release of MCPL does not support
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool reffile_bad4.mcpl.gz
 ----------------------------------------------
-MCPL ERROR: "reffile_bad4.mcpl.gz" is not an MCPL file
+python -m mcpl: "reffile_bad4.mcpl.gz" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool bla.txt
 ----------------------------------------------
-MCPL ERROR: can not open "bla.txt"
+python -m mcpl: "bla.txt" does not exist
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool bla.txt
 ----------------------------------------------
-MCPL ERROR: "bla.txt" is not an MCPL file
+python -m mcpl: "bla.txt" is not an MCPL file
 
 ===> Command failed!
 ----------------------------------------------
@@ -2589,13 +2739,13 @@ Opened MCPL file reffile_truncated.mcpl.gz:
     Storage            : 32 bytes/particle
 
 index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]
-MCPL ERROR: can not read the particles of "reffile_truncated.mcpl.gz" (the file may be truncated or damaged)
+python -m mcpl: can not read the particles of "reffile_truncated.mcpl.gz" (the file may be truncated or damaged)
 
 ===> Command failed!
 ----------------------------------------------
 Running mcpltool '<TESTDATADIR>/ref/reffile_truncated.mcpl'
 ----------------------------------------------
-MCPL ERROR: Input file is truncated (it has fewer particles than given in its header)
+python -m mcpl: Input file is truncated (it has fewer particles than given in its header)
 
 ===> Command failed!
 ----------------------------------------------

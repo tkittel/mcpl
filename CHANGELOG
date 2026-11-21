@@ -15,20 +15,17 @@ v2.2.9  (work in progress)
       * New header-only C++ interface, mcplcpp.h (C++17), with errors as
         exceptions, range-based loops over particles, and typed userdata
         fields. See examples/example_cppmcpl.cc.
-      * Expressions pick and change particles: picks like "pdgcode == neutron
-        and ekin < 1MeV", and edits like "rotate_z(90deg); z += 1cm". Values
-        with units must be given with units, and errors say where the problem
-        is. Expressions have vectors, rotations, through_sphere, userdata
-        fields, and C-like integers. Available as ParticleFilter,
-        ParticleEdit, and the pick and edit arguments in Python, and -p and -E
-        in mcpltool.
+      * Edit expressions filter and change particles, e.g. "pdgcode ==
+        neutron; rotate_z(90deg); z += 1cm; ekin < 1MeV", with units,
+        vectors, rotations, through_sphere and through_box, and userdata
+        fields. Available as ParticleEdit and edit= in Python, and -e in
+        mcpltool.
       * Histograms of expressions: mcpl.histogram(FILE,HIST) in Python and
-        mcpltool -w HIST (or -t HIST), shown with matplotlib, as text in the
-        terminal (in colour), or saved as .pdf, .png, .svg, or .txt, also 2D
-        histograms, bar charts, and 3D plots of points.
+        mcpltool -H HIST, shown with matplotlib, as text in the terminal (in
+        colour), or saved as .pdf, .png, .svg, or .txt, also 2D histograms,
+        bar charts, and 3D plots of points.
       * mcpltool is now the command-line tool of the mcpl-python package (the
-        compiled one is removed), with all the old commands and -p, -E, -w,
-        -t, --create-examples, --dry-run, and --allow-overwrite.
+        compiled one is removed), see the changes to the command line below.
       * MCPLFile.to_scipp and scipp_blocks give the particles as scipp
         DataArrays (needs the "scipp" extra).
 
@@ -48,13 +45,14 @@ v2.2.9  (work in progress)
 
     Changes to the Python API:
 
-      * New: MCPLOutFile, the file operations above, ParticleFilter,
-        ParticleEdit, ParticleValue, histogram, to_scipp, mcpl.constants, a
-        wavelength attribute of particles and blocks, use_logging() to send
-        messages to the logging module, and indexing of blocks with masks,
-        indices, or slices.
-      * MCPLFile takes skip, limit, pick, and edit; its arguments after the
-        file name must be given by name.
+      * New: MCPLOutFile, the file operations above, ParticleEdit,
+        ParticleValue, histogram, to_scipp, mcpl.constants, a wavelength
+        attribute of particles and blocks, use_logging() to send messages to
+        the logging module, and indexing of blocks with masks, indices, or
+        slices.
+      * MCPLFile takes skip, limit, and edit (with stat_sum_sliced for the
+        stat:sum values of the range used); its arguments after the file
+        name must be given by name.
       * x, y, z, and time are always double precision.
       * Headers can be edited when copying files: after
         transfer_metadata(..., editable=True), the settings copied can be
@@ -71,10 +69,12 @@ v2.2.9  (work in progress)
 
     Changes to the command line:
 
-      * mcpltool: -p PICK picks particles (it took a particle type), -E EDIT
-        edits them, -w HIST and -t HIST show histograms, and there are
-        --keep-statsum, --no-comment, --dry-run, --allow-overwrite,
-        --create-examples, and --color. --pdf and --gui are removed.
+      * mcpltool: -x extracts (was -e), -e EDIT edits (replacing -p; the old
+        forms give errors saying what to use), -H HIST for histograms (-t
+        shows them in the terminal; -t meant --text in 2.2.x),
+        --no-comment, --dry-run, --allow-overwrite, --create-examples, and
+        --color. --pdf and --gui are removed. Errors go to standard error, in
+        the usual form of command-line tools.
       * The comment of extracted files describes the extraction (so files
         extracted in the same way can be merged).
       * ssw2mcpl and phits2mcpl: -n (--nogzip) is removed, since the name of
@@ -96,6 +96,11 @@ v2.2.9  (work in progress)
         pdgcode and weight 0 or the universal values (they were ignored). In
         Python, userflags and polarisation given for files which do not store
         them are refused too.
+      * mcpltool --extract with -l and -s scales the stat:sum values by the
+        fraction of the particles in the range (instead of setting them to
+        -1).
+      * In Python, an exception inside "with MCPLOutFile(..)" leaves the file
+        unfinished (as in C), instead of closing it as if complete.
       * NaN and infinite values are no longer allowed in new files (existing
         files can still be read, with a warning).
       * Readers refuse files which break the format: wrong sizes, flags,

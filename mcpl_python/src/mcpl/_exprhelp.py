@@ -39,23 +39,23 @@ _hints = (
       'z coordinate of the position (a length)',
       'z coordinate of the position (a length: e.g. z > 2cm, or z/cm)' ),
     ( 'fields', 'ux',
-      'x component of the direction (no unit)',
-      'x component of the direction, a unit vector (no unit, from -1 to 1: e.g. ux > 0.9)' ),
+      'x component of the direction (without units)',
+      'x component of the direction, a unit vector (without units, from -1 to 1: e.g. ux > 0.9)' ),
     ( 'fields', 'uy',
-      'y component of the direction (no unit)',
-      'y component of the direction, a unit vector (no unit, from -1 to 1: e.g. uy > 0.9)' ),
+      'y component of the direction (without units)',
+      'y component of the direction, a unit vector (without units, from -1 to 1: e.g. uy > 0.9)' ),
     ( 'fields', 'uz',
-      'z component of the direction (no unit)',
-      'z component of the direction, a unit vector (no unit, from -1 to 1: e.g. uz > 0.9)' ),
+      'z component of the direction (without units)',
+      'z component of the direction, a unit vector (without units, from -1 to 1: e.g. uz > 0.9)' ),
     ( 'fields', 'polx',
-      'x component of the polarisation (no unit)',
-      'x component of the polarisation vector (no unit: e.g. polx > 0.5; zero in files without polarisation)' ),
+      'x component of the polarisation (without units)',
+      'x component of the polarisation vector (without units: e.g. polx > 0.5; zero in files without polarisation)' ),
     ( 'fields', 'poly',
-      'y component of the polarisation (no unit)',
-      'y component of the polarisation vector (no unit: e.g. poly > 0.5; zero in files without polarisation)' ),
+      'y component of the polarisation (without units)',
+      'y component of the polarisation vector (without units: e.g. poly > 0.5; zero in files without polarisation)' ),
     ( 'fields', 'polz',
-      'z component of the polarisation (no unit)',
-      'z component of the polarisation vector (no unit: e.g. polz > 0.5; zero in files without polarisation)' ),
+      'z component of the polarisation (without units)',
+      'z component of the polarisation vector (without units: e.g. polz > 0.5; zero in files without polarisation)' ),
     ( 'fields', 'ekin',
       'kinetic energy (an energy)',
       'kinetic energy (an energy: e.g. ekin > 2eV, or ekin/MeV)' ),
@@ -63,8 +63,8 @@ _hints = (
       'time (a time)',
       'time (a time: e.g. time < 5ms, or time/ms)' ),
     ( 'fields', 'weight',
-      'weight (no unit)',
-      'statistical weight (no unit: e.g. weight > 0.1, or in edits weight *= 0.5)' ),
+      'weight (without units)',
+      'statistical weight (without units: e.g. weight > 0.1, or weight *= 0.5)' ),
     ( 'fields', 'pdgcode',
       'particle type, as a PDG code (an integer)',
       'particle type, as a PDG code (an integer: e.g. pdgcode == 2112, or pdgcode == neutron)' ),
@@ -76,10 +76,10 @@ _hints = (
       'position, the vector (x,y,z) (lengths: e.g. abs(pos) < 1m)' ),
     ( 'vectors', 'dir',
       'direction (ux,uy,uz) (a unit vector)',
-      'direction, the unit vector (ux,uy,uz) (no unit: e.g. dir.z > 0.9, the same as uz > 0.9)' ),
+      'direction, the unit vector (ux,uy,uz) (without units: e.g. dir.z > 0.9, the same as uz > 0.9)' ),
     ( 'vectors', 'pol',
       'polarisation (polx,poly,polz) (a vector)',
-      'polarisation, the vector (polx,poly,polz) (no unit: e.g. abs(pol) > 0.5)' ),
+      'polarisation, the vector (polx,poly,polz) (without units: e.g. abs(pol) > 0.5)' ),
     ( 'vectors', 'dot(v,w)',
       'dot product of vectors',
       'dot product of two vectors of the same size (e.g. dot(pos,dir) > 0cm)' ),
@@ -92,6 +92,9 @@ _hints = (
     ( 'vectors', 'through_sphere(c,r)',
       'line of flight through a sphere',
       'whether the line through the position along the direction (forwards and backwards) passes through the sphere with the center c (a 3D vector) and the radius r (e.g. through_sphere((0,0,1m),5cm) for the particles which would pass within 5 cm of the point (0,0,1m))' ),
+    ( 'vectors', 'through_box(c,h)',
+      'line of flight through a box',
+      'whether the line through the position along the direction (forwards and backwards) passes through the box with the center c and the half sizes h along x, y, and z (both 3D vectors; e.g. through_box((0,0,1m),(5cm,5cm,1mm)) for a box 10 cm wide and high, and 2 mm deep, around the point (0,0,1m))' ),
     ( 'fields', 'fileidx',
       'position in the file (an integer)',
       'position of the particle in the file, counting from 0 (an integer, which can not be changed: e.g. mod(fileidx,10) == 0 for every tenth particle)' ),
@@ -105,8 +108,8 @@ _hints = (
       'a value of an array in the userdata',
       'the value with the INDEX (counting from 0) of the field NAME of the userdata, for fields with several values per particle (e.g. userdata.origdir.at(2) for the third value of a field origdir:float32[3])' ),
     ( 'constants', 'pi',
-      'pi (no unit)',
-      'pi = 3.14159... (no unit: e.g. atan2(y,x) > pi/2)' ),
+      'pi (without units)',
+      'pi = 3.14159... (without units: e.g. atan2(y,x) > pi/2)' ),
     *( ( 'particles', name, f'PDG code {pdg}',
          f'the PDG code of {descr}, {pdg} (e.g. pdgcode == {name})' )
        for name, pdg, descr in _particle_help ),
@@ -166,13 +169,13 @@ _hints = (
       'unit of temperature, for fields of the userdata with the unit K (e.g. userdata.temp > 293K)' ),
     ( 'units', 'deg',
       'angle unit, pi/180',
-      'unit of angle: 1deg = pi/180 (e.g. angle(dir,(0,0,1)) < 1deg, or rotate_z(90deg))' ),
+      'unit of angle: 1deg = pi/180 rad (e.g. angle(dir,(0,0,1)) < 1deg, or rotate_z(90deg))' ),
     ( 'units', 'rad',
       'angle unit, 1',
       'unit of angle: 1rad = 1 (e.g. angle(dir,(0,0,1)) < 0.01rad)' ),
     ( 'functions', 'sqrt(a)',
       'square root',
-      'square root, of a value without unit or with a squared unit (or half powers of units: e.g. sqrt(x^2 + y^2) < 1cm, or sqrt(ekin)/sqrt(eV))' ),
+      'square root, of a value without units or with a squared unit (or half powers of units: e.g. sqrt(x^2 + y^2) < 1cm, or sqrt(ekin)/sqrt(eV))' ),
     ( 'functions', 'abs(a)',
       'absolute value (same unit)',
       'absolute value (same unit as a: e.g. abs(x) < 5cm)' ),
@@ -199,34 +202,34 @@ _hints = (
       'remainder of the division a/b of non-negative integers without units (e.g. mod(userflags,4) == 1)' ),
     ( 'functions', 'clamp(v,low,high)',
       'v limited to [low,high] (same unit)',
-      'v limited to the range from low to high, all with the same unit (e.g. in edits x = clamp(x, -5cm, 5cm))' ),
+      'v limited to the range from low to high, all with the same units (e.g. in edit expressions x = clamp(x, -5cm, 5cm))' ),
     ( 'functions', 'exp(a)',
-      'exponential (a without unit)',
-      'exponential function (a must have no unit: e.g. exp(-time/ms) > 0.5)' ),
+      'exponential (a without units)',
+      'exponential function (a must be without units: e.g. exp(-time/ms) > 0.5)' ),
     ( 'functions', 'log(a)',
-      'natural logarithm (a without unit)',
-      'natural logarithm (a must have no unit: e.g. log(ekin/MeV) > 0)' ),
+      'natural logarithm (a without units)',
+      'natural logarithm (a must be without units: e.g. log(ekin/MeV) > 0)' ),
     ( 'functions', 'log10(a)',
-      'base 10 logarithm (a without unit)',
-      'base 10 logarithm (a must have no unit: e.g. log10(ekin/eV) histogrammed with -w or -t)' ),
+      'base 10 logarithm (a without units)',
+      'base 10 logarithm (a must be without units: e.g. -H "log10(ekin/eV)")' ),
     ( 'functions', 'sin(a)',
       'sine (a: an angle)',
-      'sine (a is an angle, or a value without unit taken as radians: e.g. sin(30deg))' ),
+      'sine (a is an angle, or a value without units taken as radians: e.g. sin(30deg))' ),
     ( 'functions', 'cos(a)',
       'cosine (a: an angle)',
-      'cosine (a is an angle, or a value without unit taken as radians: e.g. cos(30deg))' ),
+      'cosine (a is an angle, or a value without units taken as radians: e.g. cos(30deg))' ),
     ( 'functions', 'tan(a)',
       'tangent (a: an angle)',
-      'tangent (a is an angle, or a value without unit taken as radians: e.g. tan(30deg))' ),
+      'tangent (a is an angle, or a value without units taken as radians: e.g. tan(30deg))' ),
     ( 'functions', 'asin(a)',
       'arcsine (an angle)',
-      'arcsine, as an angle (a must have no unit: e.g. asin(uz) > 80deg)' ),
+      'arcsine, as an angle (a must be without units: e.g. asin(uz) > 80deg)' ),
     ( 'functions', 'acos(a)',
       'arccosine (an angle)',
-      'arccosine, as an angle (a must have no unit: e.g. acos(uz) < 10deg; for small angles angle(dir,(0,0,1)) is more precise)' ),
+      'arccosine, as an angle (a must be without units: e.g. acos(uz) < 10deg; for small angles angle(dir,(0,0,1)) is more precise)' ),
     ( 'functions', 'atan(a)',
       'arctangent (an angle)',
-      'arctangent, as an angle (a must have no unit: e.g. atan(ux/uz) < 5deg)' ),
+      'arctangent, as an angle (a must be without units: e.g. atan(ux/uz) < 5deg)' ),
     ( 'functions', 'atan2(y,x)',
       'angle of the point (x,y) (an angle)',
       'angle of the point (x,y) from the x axis, from -180deg to 180deg (x and y with the same unit: e.g. atan2(y,x) > 0deg)' ),
@@ -250,135 +253,123 @@ _hints = (
       'rotate position, direction, and polarisation so that the direction of the vector v becomes that of vout, and u that of uout (e.g. rotate_frame((0,0,1),(1,0,0),(0,1,0),(0,1,0)) turns z into x and keeps y; the angles between v and u and between vout and uout must be the same)' ),
     ( 'histoptions', 'bins=N',
       'number of bins',
-      'number of bins, or bins=NX,NY for 2D histograms (default: chosen from the number of particles, e.g. bins=50)' ),
+      'number of bins, or bins=NX,NY for 2D histograms (e.g. bins=50; default: chosen from the number of particles)' ),
     ( 'histoptions', 'range=LOW:HIGH',
       'range of the histogram',
-      'range of the histogram, with units if the expression has units (default: all values, e.g. range=0:10, or range=1meV:10MeV)' ),
+      'range of the histogram, with units if the expression has units (e.g. range=0:10, or range=1meV:10MeV; default: all values)' ),
     ( 'histoptions', 'xrange=LOW:HIGH',
       'range of x in 2D histograms',
-      'range of the first expression of a 2D histogram (default: all values, e.g. xrange=-10cm:10cm)' ),
+      'range of the first expression of a 2D histogram (e.g. xrange=-10cm:10cm; default: all values)' ),
     ( 'histoptions', 'yrange=LOW:HIGH',
       'range of y in 2D histograms',
-      'range of the second expression of a 2D histogram (default: all values, e.g. yrange=-10cm:10cm)' ),
+      'range of the second expression of a 2D histogram (e.g. yrange=-10cm:10cm; default: all values)' ),
     ( 'histoptions', 'logx=1|0|auto',
       'logarithmic x axis',
-      'logarithmic binning and x axis (e.g. "ekin/MeV;logx", or logx=auto if suitable for the values)' ),
+      'a logarithmic x axis (default: auto, logarithmic for positive values spanning more than two decades)' ),
     ( 'histoptions', 'logy=1|0|auto',
       'logarithmic y axis',
-      'logarithmic y axis (and bins, of 2D histograms), or scale of bar charts (logy=auto if suitable)' ),
-    ( 'histoptions', 'logz=1|0',
+      'a logarithmic y axis (default: auto, logarithmic for positive values spanning more than two decades)' ),
+    ( 'histoptions', 'logz=1|0|auto',
       'logarithmic colour scale',
-      'logarithmic colour scale of 2D histograms (the default, logz=0 gives a linear scale)' ),
+      'a logarithmic colour scale (default: auto, logarithmic for positive values spanning more than two decades)' ),
     ( 'histoptions', 'equal=1|0',
       'equal scales of the axes',
-      'the same scale on both axes of 2D histograms of expressions with the same units, so lengths on the axes compare (e.g. "x : y;equal")' ),
+      'the same scale on all axes of 2D histograms and 3D plots of expressions with the same units, so equal lengths look equal on all axes (e.g. "x : y;equal")' ),
     ( 'histoptions', 'lethargy=1|0',
       'per unit lethargy (implies logx=1)',
       'divide by the bin widths in lethargy, so 1/E spectra are flat (implies logx=1)' ),
     ( 'histoptions', 'display_by=EXPR|single',
       'one curve per value of EXPR',
-      'one curve for each value of the expression EXPR (at most 8, the others are combined into one; default: pdgcode, a curve for each particle type, or with several files a curve for each file), or one curve with single (e.g. display_by=x > 0cm, or display_by=single; not for 2D histograms and bar charts, which have one)' ),
-    ( 'histoptions', 'display_only=COND',
-      'only the particles of a condition',
-      'only show the particles for which the condition is true, of those picked (a condition as in picks, but only one, without variables, or a particle type: e.g. display_only=ekin > 1MeV, or display_only=neutron)' ),
+      'one curve for each value of EXPR (at most 8, the rest combined into one), or one curve with single (default: pdgcode, or for 1D histograms of several files the file; not for 2D histograms and bar charts; e.g. display_by=x > 0cm)' ),
+    ( 'histoptions', 'display_edit=EDIT',
+      'an edit for this plot only (the last option)',
+      'show the particles after an edit expression (see -e help) applied for this plot only; as its statements are also separated by ";", it is the last option and takes the rest (e.g. "x : y;logz;display_edit=rotate_z(45deg); ekin > 1MeV")' ),
     ( 'histoptions', 'bar=N|auto|0',
       'bars of distinct values',
-      'a bar chart, with a bar for each value (which must be whole numbers), for the N largest ones, the others are combined into one (auto: 10, e.g. "pdgcode;bar" or "round(x/cm);bar")' ),
+      'a bar chart of values which are whole numbers, with bars for the N most common values (N at least 2) and one for all others (auto: 10; e.g. "pdgcode;bar" or "round(x/cm);bar")' ),
     ( 'histoptions', 'unweighted=1|0',
       'count particles',
       'count particles instead of summing their weights' ),
-    ( 'histoptions', 'points=N|auto',
+    ( 'histoptions', 'maxpoints=N',
       'points of 3D plots',
-      'the number of points of a 3D plot: at most N particles, chosen at random with their weights (auto: 5000)' ),
+      'the largest number of points of a 3D plot: at most N particles, randomly sampled according to weights, none more than once (default: 5000)' ),
     ( 'histoptions', 'print=1|0',
       'print contents instead of plotting',
       'print the contents of the histogram instead of plotting it' ),)
 
-_group_titles = { 'histoptions' : 'Options',
-                  'fields' : 'Fields of the particles',
-                  'vectors' : 'Vectors',
-                  'constants' : 'Constants',
-                  'particles' : 'Particle names (PDG codes)',
-                  'units' : 'Units',
-                  'functions' : 'Functions',
-                  'statements' : 'Statements' }
+_group_titles = { 'histoptions' : 'Options' }
 
 #The examples of expressions, by topic, in groups of (title, the sentence
 #before them or None, and the examples as (expression, what it does)):
 examples = {
-    'pick' : (
-        ( 'Particle types', None, (
+    'edit' : (
+        ( 'Filter conditions', 'A filter condition keeps the particles for which it is true:', (
             ( 'pdgcode == neutron', 'Neutrons.' ),
             ( 'pdgcode in (neutron,gamma)', 'Neutrons and gammas.' ),
-            ( 'abs(pdgcode) in (electron,muon)', 'Electrons, muons, and their antiparticles.' ) ) ),
-        ( 'Values and ranges', None, (
+            ( 'abs(pdgcode) in (electron,muon)', 'Electrons, muons, and their antiparticles.' ),
             ( 'ekin < 25meV', 'Kinetic energies below 25 meV.' ),
             ( '0cm < z < 10cm', 'Positions between z = 0 and 10 cm.' ),
-            ( 'pdgcode == neutron and wavelength > 1.8Aa',
-              ( 'Neutrons with wavelengths above 1.8 Aa (only neutrons and gammas have'
-                ' wavelengths, so they are picked first).' ) ),
-            ( 'not ( time > 10us or weight < 0.1 )', 'Early particles with large weights.' ) ) ),
-        ( 'Variables', ( 'Values can be given names before the condition, as NAME = VALUE'
-                         ' separated by ";", and then used in it:' ), (
+            ( 'not (time > 10us or weight < 0.1)', 'Times up to 10 us and weights of at least 0.1.' ) ) ),
+        ( 'Changing values', None, (
+            ( 'z += 1cm', 'Move the particles 1 cm along z.' ),
+            ( 'weight *= 0.5', 'Halve the weights.' ),
+            ( 'pdgcode == neutron; wavelength = 1.8Aa',
+              'Neutrons, with the energy of a wavelength of 1.8 Aa (the wavelength can only be set for neutrons and gammas, so neutrons are kept first).' ),
+            ( 'swap(x,y)', 'Swap the x and y coordinates.' ),
+            ( 'time += hypot(x,y,z)/(2200m/s)', 'Add the time to fly to the origin at 2200 m/s.' ) ) ),
+        ( 'Rotations', None, (
+            ( 'rotate_y(90deg); x += 10cm', 'Rotate around the y axis, then move along x.' ),
+            ( 'rotate_around((1,1,0),30deg)', 'Rotate by 30 degrees around the axis (1,1,0).' ),
+            ( 'rotate_frame((0,0,1),(1,0,0),(0,1,0),(0,1,0))',
+              'Turn the z axis into the x axis, keeping the y axis (v=z to vout=x, u=y to uout=y).' ) ) ),
+        ( 'In order', 'Filter conditions can also come after changes:', (
+            ( 'rotate_y(90deg); x > 0cm', 'Rotate, then keep the particles at positive x.' ),
+            ( 'z += 1m; through_sphere((0,0,2m),5cm)',
+              'Move along z, then keep the particles whose lines of flight pass within 5 cm of the point (0,0,2m).' ) ) ),
+        ( 'Variables', ( 'Values can be given names, as NAME = VALUE, and then used in later'
+                         ' statements:' ), (
             ( 'r = hypot(x,y); r > 2cm and r < 5cm',
               'Between 2 and 5 cm from the z axis, with the distance named r.' ),
-            ( 'e = ekin/MeV; e > 1 and e < 10',
-              'Energies from 1 to 10 MeV (e is a number, without a unit).' ) ) ),
-        ( 'Vectors', ( 'The position, direction, and polarisation are the vectors pos, dir, and'
-                       ' pol, vectors are written as (a,b,c), and abs(v), angle(v,w), and'
-                       ' dot(v,w) give lengths, angles, and dot products:' ), (
+            ( 'r = hypot(x,y); x = r; y = 0cm', 'Move the particles onto the x axis, at the same distance.' ) ) ),
+        ( 'Vectors and lines of flight', ( 'The position, direction, and polarisation are the'
+                                           ' vectors pos, dir, and pol, and abs(v), angle(v,w),'
+                                           ' and dot(v,w) give lengths, angles, and dot products:' ), (
             ( 'angle(dir,(0,0,1)) < 1deg', 'Moving within 1 degree of the z axis.' ),
             ( 'd = pos - (0,0,1m); abs(d) < 10cm',
               'Within 10 cm of the point (0,0,1m), with the vector from it named d.' ),
-            ( 'dot(dir,(1,0,0)) < 0', 'Moving towards negative x.' ),
             ( 'through_sphere((0,0,1m),5cm)',
-              'Lines of flight passing within 5 cm of the point (0,0,1m), forwards or backwards.' ) ) ),
-        ( 'Bits, positions in the file and userdata', None, (
+              'Lines of flight passing within 5 cm of the point (0,0,1m), forwards or backwards.' ),
+            ( 'through_box((0,0,1m),(5cm,5cm,1mm))',
+              'Lines of flight passing through a box at (0,0,1m), 10 cm wide and high and 2 mm deep.' ),
+            ( 'pos += 50cm*dir', 'Move the particles 50 cm along their directions.' ),
+            ( 'dir = (0,0,1)', 'Make all particles move along z.' ) ) ),
+        ( 'Bits, positions in the file, and userdata', None, (
             ( '(userflags & 0xff) == 7', 'The lowest 8 bits of the user flags are 7.' ),
             ( 'mod(fileidx,10) == 0', 'Every tenth particle in the file.' ),
             ( 'userdata.nscat >= 2', 'The userdata field nscat is 2 or more (in files with userdata).' ),
             ( 'userdata.origdir.at(2) > 0.99',
               'The third value (counting from 0) of the userdata field origdir is above 0.99.' ) ) ),
     ),
-    'edit' : (
-        ( 'Changing values', None, (
-            ( 'z += 1cm', 'Move the particles 1 cm along z.' ),
-            ( 'weight *= 0.5', 'Halve the weights.' ),
-            ( 'wavelength = 1.8Aa',
-              'Give neutrons and gammas the energy of a wavelength of 1.8 Aa (other particles give an error, so pick neutrons first, e.g. -p "pdgcode == neutron").' ),
-            ( 'swap(x,y)', 'Swap the x and y coordinates.' ),
-            ( 'time += hypot(x,y,z)/(2200m/s)', 'Add the time to fly to the origin at 2200 m/s.' ) ) ),
-        ( 'Rotations', None, (
-            ( 'rotate_y(90deg);x += 10cm', 'Rotate around the y axis, then move along x.' ),
-            ( 'rotate_around((1,1,0),30deg)', 'Rotate by 30 degrees around the axis (1,1,0).' ),
-            ( 'rotate_frame((0,0,1),(1,0,0),(0,1,0),(0,1,0))',
-              'Turn the z axis into the x axis, keeping the y axis (v=z to vout=x, u=y to uout=y).' ) ) ),
-        ( 'Variables', ( 'Values can be given names, as NAME = VALUE, and then used in the'
-                         ' statements after it:' ), (
-            ( 'r = hypot(x,y);x = r;y = 0cm', 'Move the particles onto the x axis, at the same distance.' ), ) ),
-        ( 'Vectors', ( 'The position, direction, and polarisation are the vectors pos, dir, and'
-                       ' pol, which can be changed as a whole:' ), (
-            ( 'pos += 50cm*dir', 'Move the particles 50 cm along their directions.' ),
-            ( 'dir = (0,0,1)', 'Make all particles move along z.' ) ) ),
-    ),
     'hist' : (
         ( 'Histograms', None, (
             ( 'ekin', 'The kinetic energies, in a suitable unit.' ),
             ( 'ekin/MeV;logx',
               'The energies in MeV, on a logarithmic axis, with a curve for each particle type.' ),
-            ( 'ux;display_only=ekin > 1MeV',
+            ( 'ux;display_edit=ekin > 1MeV',
               'The x components of the directions of particles above 1 MeV, by particle type.' ),
             ( 'ekin;logx;lethargy', 'The energies per unit of lethargy.' ),
             ( 'wavelength/Aa;range=0:10',
               'The wavelengths from 0 to 10 Aa (only of neutrons and gammas, the others are left out).' ),
             ( 'angle(dir,(0,0,1))/deg;logy;display_by=pdgcode in (neutron,gamma)',
-              'The angles to the z axis, for neutrons and gammas, and for the others.' ),
+              'The angles to the z axis, as one curve for neutrons and gammas and one for the others.' ),
             ( 'time;logx;display_by=single', 'The times of all particles, as one curve.' ) ) ),
         ( '2D histograms and 3D plots', None, (
             ( 'x : y;xrange=-10cm:10cm;yrange=-10cm:10cm', 'The positions in the x-y plane.' ),
             ( 'atan2(uy,ux)/deg : uz', 'The directions: the azimuth around the z axis, and uz.' ),
+            ( 'x : y;display_edit=rotate_z(45deg)',
+              'The positions in the x-y plane, rotated by 45 degrees around z (for this plot only).' ),
             ( 'x : y : z',
-              'The positions in 3D, as points for particles chosen at random with their weights, by particle type (in windows).' ) ) ),
+              'The positions in 3D, as points for particles randomly sampled according to weights, by particle type (not with -t).' ) ) ),
         ( 'Bar charts', None, (
             ( 'pdgcode;bar', 'A bar chart of the particle types.' ),
             ( 'userdata.nscat;bar;unweighted', 'The numbers of particles for each value of nscat.' ) ) ),
@@ -389,29 +380,22 @@ def example_rows( topic ):
     return [ row for _, _, rows in examples[topic] for row in rows ]
 
 _intro = {
-    'pick' : ( 'PICK: an expression which is true for the particles to use, for example:',
-               '''The operators are: + - * / // (and ^ for powers), == != < <= > >=, in and
-not in (one of the values in parentheses), and, or, not (and & | for
-bits). Values with units must be written with units
-(e.g. 25meV or 10cm), except for a plain 0 (e.g. x > 0), and the wavelength
-can only be used for neutrons and gammas, which must be picked first (e.g.
-"pdgcode == neutron and wavelength > 1.8Aa"). Integers (like pdgcode,
-userflags, and integer userdata) work essentially as in C, but with more
-protection against problems like overflow. The operator / always divides as
-floating point numbers (e.g. 1/2 is 0.5), and // divides non-negative
-integers (e.g. 7//2 is 3).''' ),
     'edit' : ( 'EDIT: statements separated by ";", executed in order, for example:',
-               '''The statements are assignments to fields (=, +=, -=, *=, /=, //=, ^=, &=, and |=, with values
-in the units of the field, and wavelength = ... changing ekin), assignments
-to variables (other lowercase names, which can be used in later statements),
-and the statements listed below. The expressions are written as for -p (see
--p help).''' ),
-    'hist' : ( '''HIST: what to plot, an expression of the particles (written as for -p),
+               '''Filter conditions keep the particles for which they are true, and the
+statements after them only see those. Values with units must be written with
+their units (e.g. 25meV or 10cm), except for a plain 0 (e.g. x > 0). The
+operator / always divides as floating point numbers (1/2 is 0.5), and //
+divides integers (7//2 is 3).
+
+All fields, units, functions, and particle names are described on
+https://mctools.github.io/mcpl/usage_expressions/''' ),
+    'hist' : ( '''HIST: what to plot, an expression of the particles (written as for -e),
 or two separated by ":" for a 2D histogram (or three for a 3D plot of
-particles chosen at random, in windows), followed by options separated by ";".
+randomly sampled particles, not with -t), followed by options separated by
+";".
 For example:''',
-               '''The histogram is shown in a window with -w HIST, or in the terminal with -t
-HIST, or saved in a file (with -o FILE).''' ),
+               '''The histogram is shown in a window with -H HIST, or in the terminal with -t
+-H HIST, or saved in a file (with -o FILE).''' ),
 }
 
 #(the end of the help texts, if any):
@@ -419,31 +403,17 @@ _outro = {
     'hist' : '''Options which are on or off are given as 1 or 0, and alone (as in "ekin;logy")
 they mean 1 (bar alone means bar=auto).
 
-The expressions, with the fields of the particles, units, and functions, are
-described by -p help.''',
-}
-
-#(texts at the start of groups in the help texts):
-_group_notes = {
-    'vectors' : ( 'Vectors are written as (a,b,c), or (a,b) in 2D, with the same unit'
-                  ' for all values (except a plain 0, as in (0,0,1m)). Their values are'
-                  ' v.x, v.y, and v.z, or v.at(0), v.at(1), and v.at(2) (counting from 0):'
-                  ' x is just an alias of pos.x (or pos.at(0)), and uz of dir.z. Vectors'
-                  ' can be added and subtracted, and multiplied and divided by numbers,'
-                  ' abs(v) is their length, and v^2 their length squared. Edits can'
-                  ' assign pos, dir, and pol (e.g. pos += (0,0,1m)).' ),
+The expressions are described by -e help.''',
 }
 
 _topic_groups = {
-    'pick' : ( 'fields', 'vectors', 'constants', 'particles', 'units', 'functions' ),
-    'edit' : ( 'statements', 'fields', 'vectors', 'constants', 'particles', 'units',
-               'functions' ),
+    'edit' : (),
     'hist' : ( 'histoptions', ),
 }
 
 def _help_blocks( topic ):
     head, tail = _intro[topic]
-    opt = { 'pick' : '-p', 'edit' : '-E', 'hist' : '-w' }[topic]
+    opt = { 'edit' : '-e', 'hist' : '-H' }[topic]
     blocks = [ ( 'text', head ) ]
     for title, note, rows in examples[topic]:
         blocks += [ ( 'gap', ), ( 'subsection', title ) ]
@@ -453,8 +423,6 @@ def _help_blocks( topic ):
     blocks += [ ( 'gap', ), ( 'text', tail ) ]
     for g in _topic_groups[topic]:
         blocks += [ ( 'gap', ), ( 'section', _group_titles[g] ) ]
-        if g in _group_notes:
-            blocks.append( ( 'note', _group_notes[g] ) )
         blocks += [ ( 'item', name, long ) for grp, name, _short, long in _hints if grp == g ]
     if topic in _outro:
         blocks += [ ( 'gap', ), ( 'text', _outro[topic] ) ]

@@ -29,7 +29,7 @@ import math
 
 from ._blocks import _nonfinite_masks, record_dtype
 from ._common import MCPLError
-from ._numpy import np
+from ._numpy import np, np_isin_few
 
 #The particle fields which can be given when writing particles:
 _fields_vector = ( ('position', ('x','y','z')),
@@ -40,6 +40,12 @@ _fields_all = frozenset( [ v for v,_ in _fields_vector ]
                          + [ c for _,cs in _fields_vector for c in cs ]
                          + list(_fields_scalar) )
 
+
+#The fields stored in columns of their own in particle records (not ekin and
+#the direction, which are packed together), and those columns:
+_own_columns = { 'x' : 'x', 'y' : 'y', 'z' : 'z', 'time' : 't', 'weight' : 'w',
+                 'pdgcode' : 'pdg', 'userflags' : 'uf', 'polx' : 'polx',
+                 'poly' : 'poly', 'polz' : 'polz', 'userdata' : 'ud' }
 
 class _RecordFormat:
     def __init__( self, singleprec, polarisation, universalweight, universalpdgcode,
@@ -54,20 +60,24 @@ class _RecordFormat:
         #(exactly as the C library packs them, also setting nclamped_last)
         with np.errstate(over='ignore'):
             arr = self._pack(n,cols,validate,packed_ekindir)
-        self.nclamped_last = 0
-        if self.singleprec:
-            #Finite values too large for single precision became infinite, and
-            #are written as +-FLT_MAX instead (except p0 and p1 of the packed
-            #direction, which can be infinite):
-            fmax = np.finfo(np.float32).max
-            for name in arr.dtype.names:
-                if name in ('uve1','uve2') or arr.dtype[name] != np.float32:
-                    continue
-                m = np.isinf(arr[name])
-                if m.any():
-                    self.nclamped_last += int(np.count_nonzero(m))
-                    arr[name][m] = np.copysign(fmax,arr[name][m])
+        self._clamp(arr)
         return arr
+
+    def _clamp(self, arr):
+        #Finite values too large for single precision became infinite, and are
+        #written as +-FLT_MAX instead (except p0 and p1 of the packed direction,
+        #which can be infinite). Sets nclamped_last to their number:
+        self.nclamped_last = 0
+        if not self.singleprec:
+            return
+        fmax = np.finfo(np.float32).max
+        for name in arr.dtype.names:
+            if name in ('uve1','uve2') or arr.dtype[name] != np.float32:
+                continue
+            m = np.isinf(arr[name])
+            if m.any():
+                self.nclamped_last += int(np.count_nonzero(m))
+                arr[name][m] = np.copysign(fmax,arr[name][m])
 
     def _pack(self, n, cols, validate, packed_ekindir):
         def col(name,default=0.0):
@@ -131,6 +141,19 @@ class _RecordFormat:
                                  'attempting to add particle with negative weight' ) )
         _raise_first_failure(checks)
 
+    def override(self, data, cols):
+        #The checks of the values must be done before. Sets nclamped_last (as
+        #pack does):
+        n = len(data)
+        arr = data.copy()
+        with np.errstate(over='ignore'):
+            for name, v in cols.items():
+                column = _own_columns[name]
+                if column in arr.dtype.names:#(not for universal values)
+                    arr[column] = np.broadcast_to(v,(n,))
+        self._clamp(arr)
+        return arr
+
     def validate_one(self, v, ekin, time, weight):
         #(with Python floats, much faster than numpy for single particles)
         x, y, z, ux, uy, uz, polx, poly, polz = v
@@ -160,7 +183,7 @@ class _RecordFormat:
         #(only imported when needed):
         from ._particles import _wavelength_pdgcodes
         from ._physics import ekin_from_wavelength
-        if not np.all( np.isin( pdgcode, _wavelength_pdgcodes ) ):
+        if not np.all( np_isin_few( pdgcode, _wavelength_pdgcodes ) ):
             raise MCPLError('wavelength can only be specified for neutrons'
                             ' (pdgcode 2112) and gammas (pdgcode 22)')
         cols['ekin'] = ekin_from_wavelength( cols.pop('wavelength'), pdgcode )

@@ -25,7 +25,7 @@ __all__ = []
 
 from ._numpy import np
 
-#(the tolerance of rotate_frame, as in NCrystal's RotMatrix):
+#(the tolerance of rotate_frame):
 _rotate_frame_tolerance = 1e-6
 
 def _exact_cos_sin( angle ):

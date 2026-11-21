@@ -26,22 +26,36 @@ __all__ = []
 
 import math
 
-from ._common import MCPLError
-from ._exprcore import _dimstr, _expr_unit_hints
-from ._exprplot import _range_value
+from ._common import MCPLError, _listed
+from ._expr_eval import _dimstr
+from ._expr_vocab import _expr_unit_hints
+from ._exprplot import _PlotValue, _range_value
 from ._exprunits import _dim_unknown
-from ._numpy import np
 
 #Options of histogram strings ("EXPR;logx;bins=50"), as NAME=VALUE, with the
 #kinds of their values (bool: 1 or 0, auto: also auto):
 _hist_options = { 'bins' : 'bins', 'range' : 'range', 'xrange' : 'range',
-                  'yrange' : 'range', 'logx' : 'auto', 'logy' : 'auto', 'logz' : 'bool',
+                  'yrange' : 'range', 'logx' : 'auto', 'logy' : 'auto', 'logz' : 'auto',
                   'lethargy' : 'bool', 'display_by' : 'expr',
-                  'bar' : 'count', 'unweighted' : 'bool', 'print' : 'bool',
-                  'points' : 'count', 'equal' : 'bool', 'display_only' : 'pick' }
+                  'bar' : 'bar', 'unweighted' : 'bool', 'print' : 'bool',
+                  'maxpoints' : 'maxpoints', 'equal' : 'bool', 'display_edit' : 'edit' }
 #The values of the options given without a value (as "logy" or "bar"):
 _hist_implied = { 'logx' : '1', 'logy' : '1', 'logz' : '1', 'lethargy' : '1', 'unweighted' : '1',
                   'print' : '1', 'bar' : 'auto', 'equal' : '1' }
+#The kinds of plots each option can be used for:
+_plot_kinds = { '1D' : '1D histograms', 'bars' : 'bar charts', '2D' : '2D histograms',
+                '3D' : '3D plots' }
+_all_kinds = tuple(_plot_kinds)
+_option_kinds = { 'bins' : ( '1D', '2D' ), 'range' : ( '1D', ), 'xrange' : ( '2D', ),
+                  'yrange' : ( '2D', ), 'logx' : ( '1D', '2D' ), 'logy' : ( '1D', 'bars', '2D' ),
+                  'logz' : ( '2D', ), 'lethargy' : ( '1D', ), 'display_by' : ( '1D', '3D' ),
+                  'bar' : ( '1D', 'bars' ), 'unweighted' : _all_kinds, 'print' : _all_kinds,
+                  'maxpoints' : ( '3D', ), 'equal' : ( '2D', '3D' ),
+                  'display_edit' : _all_kinds }
+#(hints for options used for the wrong kind of plot):
+_option_hints = { ( 'range', '2D' ) : 'use xrange and yrange',
+                  ( 'xrange', '1D' ) : 'use range', ( 'yrange', '1D' ) : 'use range',
+                  ( 'logx', 'bars' ) : 'logy gives a logarithmic scale of the bars' }
 #(words for booleans, which are written 1 or 0):
 _bool_words = ( 'true', 'false', 'on', 'off', 'yes', 'no' )
 
@@ -57,25 +71,26 @@ def _hist_bool( name, value, text, auto = False ):
     raise MCPLError(f'Histogram option "{name}" must be {allowed} (not "{value}"),'
                     f' in "{text}"')
 
-def _hist_count( name, value, text ):
-    if value == 'auto':
-        return None
-    if name == 'bar' and value == '0':
-        return False
+def _hist_bar( value, text ):
+    if value in ( 'auto', '0' ):
+        return value == 'auto'
     if value.isdigit() and int(value) >= 2:
         return int(value)
-    off = ', or 0' if name == 'bar' else ''
-    raise MCPLError(f'Histogram option "{name}" must be a number of at least 2 or auto{off}'
+    raise MCPLError(f'Histogram option "bar" must be auto, 0, or a number of at least 2'
                     f' (not "{value}"), in "{text}"')
+
+#The largest number of points of 3D plots, unless given:
+_default_maxpoints = 5000
 
 def _hist_defaults( exprs ):
     return { 'exprs' : list(exprs), 'bins' : None, 'range' : None, 'xrange' : None,
-             'yrange' : None, 'logx' : False, 'logy' : None, 'logz' : None, 'lethargy' : False,
-             'display_by' : None, 'unweighted' : False, 'print' : False,
-             'bar' : False, 'points' : None, 'equal' : False, 'display_only' : None }
+             'yrange' : None, 'logx' : 'auto', 'logy' : 'auto', 'logz' : 'auto', 'lethargy' : False,
+             'display_by' : None, 'unweighted' : False, 'print' : False, 'bar' : False,
+             'maxpoints' : _default_maxpoints if len(exprs) == 3 else None,
+             'equal' : False, 'display_edit' : None }
 
 def _parse_hist( text ):
-    from ._exprcore import _check_chars
+    from ._expr_str2ast import _check_chars
     _check_chars(text,'histogram')
     exprs = _hist_exprs(text)
     opts = _hist_parts(text)[1]
@@ -84,67 +99,87 @@ def _parse_hist( text ):
                         f' separated by ":" for 2D histograms (or three for 3D plots),'
                         f' in "{text}"')
     res = _hist_defaults(exprs)
-    seen = set()
+    given = {}
     for name, value in opts:
-        eq = value is not None
         if name not in _hist_options:
             raise MCPLError(f'Unknown histogram option "{name}" in "{text}"'
                             ' (the options are: ' + ', '.join(_hist_options) + ')')
-        if name in seen:
+        if name in given:
             raise MCPLError(f'Histogram option "{name}" given more than once'
                             f' in "{text}"')
-        seen.add(name)
-        kind = _hist_options[name]
-        if not eq and name in _hist_implied:
+        if value is None and name in _hist_implied:
             value = _hist_implied[name]
-        elif not ( eq and value ):
+        elif not value:
             raise MCPLError(f'Histogram option "{name}" needs a value, like {name}=...,'
                             f' in "{text}"')
-        if kind in ( 'bool', 'auto' ):
-            res[name] = _hist_bool(name,value,text,auto = kind == 'auto')
-        elif kind == 'count':
-            v = _hist_count(name,value,text)
-            #(bar=auto is given as True):
-            res[name] = True if ( name == 'bar' and v is None ) else v
-        elif name == 'bins':
-            nb = [ e.strip() for e in value.split(',') ]
-            if ( len(nb) > len(exprs) or not all( e.isdigit() and int(e) > 0
-                                                  for e in nb ) ):
-                raise MCPLError(f'bins must be a positive integer (or two'
-                                f' for 2D histograms, like bins=50,40) in "{text}"')
-            res['bins'] = int(nb[0]) if len(nb) == 1 else tuple( int(e) for e in nb )
-        elif name in ('range','xrange','yrange'):
-            _check_range_option(name,len(exprs),text)
-            res[name] = _as_range(value,name,text)
-        elif name == 'display_only':
-            _display_only_condition(value,text)
-            res['display_only'] = value
-        else:
-            res['display_by'] = value
-    _check_hist_options(res,text)
+        given[name] = value
+    #(bar first, as it decides the kind of plot, and options which do not
+    #apply to it are refused whatever their values):
+    if 'bar' in given:
+        _set_option(res,'bar',given['bar'],text)
+    _check_applicable(res,given,text)
+    for name, value in given.items():
+        if name != 'bar':
+            _set_option(res,name,value,text)
+    _check_combinations(res,text)
     return res
 
-def _check_range_option( name, nexprs, text ):
-    if nexprs == 3:
-        raise MCPLError(f'Histogram option "{name}" can not be used for 3D plots,'
-                        f' in "{text}"')
-    if ( name == 'range' ) != ( nexprs == 1 ):
-        use = 'range' if nexprs == 1 else 'xrange and yrange'
-        raise MCPLError(f'Histogram option "{name}" can only be used for'
-                        f' {"2D" if nexprs == 1 else "1D"} histograms'
-                        f' (use {use}), in "{text}"')
+def _set_option( res, name, value, text ):
+    kind = _hist_options[name]
+    if kind in ( 'bool', 'auto' ):
+        res[name] = _hist_bool(name,value,text,auto = kind == 'auto')
+    elif kind == 'bar':
+        res['bar'] = _hist_bar(value,text)
+    elif kind == 'maxpoints':
+        if not ( value.isdigit() and int(value) >= 1 ):
+            raise MCPLError(f'Histogram option "maxpoints" must be a positive integer'
+                            f' (not "{value}"), in "{text}"')
+        res['maxpoints'] = int(value)
+    elif name == 'bins':
+        nb = [ e.strip() for e in value.split(',') ]
+        if ( len(nb) > len(res['exprs']) or not all( e.isdigit() and int(e) > 0
+                                                     for e in nb ) ):
+            raise MCPLError(f'Histogram option "bins" must be a positive integer (or two'
+                            f' for 2D histograms, like bins=50,40), in "{text}"')
+        res['bins'] = int(nb[0]) if len(nb) == 1 else tuple( int(e) for e in nb )
+    elif name in ('range','xrange','yrange'):
+        res[name] = _as_range(value,name,text)
+    elif name == 'display_edit':
+        _check_display_edit(value,text)
+        res['display_edit'] = value
+    else:
+        res['display_by'] = value
 
-def _bins_arg( bins, nexprs ):
-    if bins is None:
-        return None
-    nb = list(bins) if isinstance(bins,( tuple, list )) else [ bins ]
-    if not ( 0 < len(nb) <= nexprs
-             and all( isinstance(e,(int,np.integer)) and not isinstance(e,bool)
-                      and e > 0 for e in nb ) ):
-        raise MCPLError('The histogram argument bins must be a positive integer (or two'
-                        f' for 2D histograms, like bins=(50,40)), not {bins!r}')
-    nb = [ int(e) for e in nb ]
-    return nb[0] if len(nb) == 1 else tuple(nb)
+def _canonical_hist( text ):
+    from ._expressions import ParticleEdit, ParticleValue, _Expr
+    o = _parse_hist(text)
+    defaults = _hist_defaults(o['exprs'])
+    given = dict(_hist_parts(text)[1])
+    parts = [ ':'.join( _PlotValue(e).expression for e in o['exprs'] ) ]
+    def used_display_by( opts ):
+        v = _display_by(opts)
+        return None if v is None else ParticleValue(v).expression
+    for name, kind in _hist_options.items():
+        v = o[name]
+        if v == defaults[name] and not ( name == 'maxpoints' and v ):
+            continue
+        #(display_by is left out if it gives the same curves as without it):
+        if name == 'display_by' and used_display_by(o) == used_display_by({ **o, name : None }):
+            continue
+        if kind in ( 'bool', 'auto' ) or ( name == 'bar' and v is True ):
+            value = None if v is True else ( 'auto' if v == 'auto' else '0' )
+        elif name == 'bins':
+            value = ','.join( str(b) for b in ( v if isinstance(v,tuple) else ( v, ) ) )
+        elif kind == 'range':
+            value = ':'.join( _Expr(e).canonical for e in given[name].split(':') )
+        elif name == 'display_by':
+            value = 'single' if v in _single else ParticleValue(v).expression
+        elif name == 'display_edit':
+            value = ParticleEdit(v).expression
+        else:
+            value = str(v)
+        parts.append(name if value is None else f'{name}={value}')
+    return ';'.join(parts)
 
 #The values of display_by for one curve of all particles (1 has one value):
 _single = ( 'single', '1' )
@@ -158,51 +193,43 @@ def _display_by( o ):
     return 'pdgcode' if len(o['exprs']) != 2 and o['bar'] is False else None
 
 
-def _display_only_condition( value, text = None ):
-    from ._expressions import ParticleFilter
-    from ._particles import _particle_names
-    cond = f'pdgcode == {value}' if value in _particle_names else value
+def _check_display_edit( value, text = None ):
+    from ._expressions import ParticleEdit
     try:
-        ParticleFilter(cond)
+        ParticleEdit(value)
     except MCPLError as e:
-        where = f', in "{text}"' if text else ''
-        raise MCPLError(f'Histogram option "display_only" must be a condition as in picks'
-                        f' or a particle type (like display_only=ekin > 1MeV or'
-                        f' display_only=neutron){where}: {e}') from None
-    return cond
+        where = f' in "{text}"' if text else ''
+        raise MCPLError(f'Histogram option "display_edit"{where}: {e}') from None
 
 def _auto_logx( lo, hi ):
     return bool( lo > 0 and hi > 100 * lo )
 
-def _check_hist_options( o, text ):
-    if len(o['exprs']) == 2:
-        for name in ('lethargy','display_by','bar'):
-            if o[name] and o[name] not in _single:
-                raise MCPLError(f'Histogram option "{name}" can not be used'
-                                f' for 2D histograms, in "{text}"')
-        if o['equal'] and ( o['logx'] or o['logy'] ):
-            raise MCPLError('Histogram option "equal" (equal scales of the axes) can not'
-                            f' be used with logarithmic axes, in "{text}"')
-    if len(o['exprs']) == 3:
-        for name in ('logx','logy','lethargy','bar','bins'):
-            if o[name]:
-                raise MCPLError(f'Histogram option "{name}" can not be used'
-                                f' for 3D plots, in "{text}"')
-    elif o['points'] is not None:
-        raise MCPLError(f'Histogram option "points" can only be used for 3D plots'
-                        f' (of three expressions), in "{text}"')
-    if o['bar'] is not False:
-        for name in ('bins','range','logx','lethargy','display_by'):
-            if o[name] and o[name] not in _single:
-                hint = ' (logy=1 gives a logarithmic scale of the bars)' if name == 'logx' else ''
-                raise MCPLError(f'Histogram option "{name}" can not be used for bar'
-                                f' charts{hint}, in "{text}"')
-    if o['equal'] and len(o['exprs']) != 2:
-        raise MCPLError(f'Histogram option "equal" (equal scales of the axes) can only'
-                        f' be used for 2D histograms, in "{text}"')
-    if o['logz'] is not None and len(o['exprs']) != 2:
-        raise MCPLError(f'Histogram option "logz" (the colour scale) can only be used'
-                        f' for 2D histograms, in "{text}"')
+def _plot_kind( o ):
+    n = len(o['exprs'])
+    return '3D' if n == 3 else '2D' if n == 2 else 'bars' if o['bar'] is not False else '1D'
+
+def _kinds_text( kinds ):
+    names = [ _plot_kinds[k] for k in kinds if k != '2D' or '1D' not in kinds ]
+    if '1D' in kinds and '2D' in kinds:
+        names[0] = '1D or 2D histograms'
+    return _listed(names,'or')
+
+def _check_applicable( o, given, text ):
+    kind = _plot_kind(o)
+    for name in _hist_options:
+        if name in given and kind not in _option_kinds[name]:
+            hint = _option_hints.get((name,kind))
+            kinds = _kinds_text(_option_kinds[name])
+            raise MCPLError(f'Histogram option "{name}" can only be used for {kinds}'
+                            + ( f' ({hint})' if hint else '' ) + f', in "{text}"')
+
+def _check_combinations( o, text ):
+    if o['equal'] and True in ( o['logx'], o['logy'] ):
+        raise MCPLError('Histogram option "equal" (equal scales of the axes) can not'
+                        f' be used with logarithmic axes, in "{text}"')
+    if o['lethargy'] and o['logx'] is False:
+        raise MCPLError('Histogram option "lethargy" needs a logarithmic x axis'
+                        f' (not logx=0), in "{text}"')
 
 class _Range:
     #lo and hi in the units of MCPL; dim None for values without units.
@@ -210,15 +237,13 @@ class _Range:
         self.lo, self.hi, self.dim = lo, hi, dim
 
 def _as_range( rng, name = 'range', text = None ):
-    if rng is None or isinstance(rng,_Range):
-        return rng
     where = f', in "{text}"' if text else ''
-    parts = rng.split(':') if isinstance(rng,str) else list(rng)
+    parts = rng.split(':')
     try:
         if len(parts) != 2:
             raise ValueError
-        values = [ _range_value(e) if isinstance(e,str) else ( float(e), None ) for e in parts ]
-    except ( ValueError, TypeError, MCPLError ):
+        values = [ _range_value(e) for e in parts ]
+    except ( ValueError, MCPLError ):
         values = None
     if values is not None:
         ( lo, dlo ), ( hi, dhi ) = values
@@ -236,48 +261,27 @@ def _check_range( rng, vals, name ):
     if rng.dim is None:
         unit = _expr_unit_hints.get(vals.dim)
         example = f', e.g. {name}=0{unit}:10{unit}' if unit else ''
-        raise MCPLError(f'The {name} of "{vals.expression}" must be given with units, as'
+        raise MCPLError(f'The {name} of "{vals.expression_original}" must be given with units, as'
                         f' it has units ({_dimstr(vals.dim)}){example}')
     if vals.dim is None:
-        raise MCPLError(f'The {name} of "{vals.expression}" must be given without units,'
+        raise MCPLError(f'The {name} of "{vals.expression_original}" must be given without units,'
                         ' as it has none')
-    raise MCPLError(f'The {name} of "{vals.expression}" ({_dimstr(vals.dim)}) has'
+    raise MCPLError(f'The {name} of "{vals.expression_original}" ({_dimstr(vals.dim)}) has'
                     f' other units ({_dimstr(rng.dim)})')
 
 
 def _hist_parts( text ):
     parts = [ e.strip() for e in text.split(';') ]
     opts = []
-    for opt in parts[1:]:
+    for i, opt in enumerate(parts[1:],1):
         if opt:
             name, eq, value = ( e.strip() for e in opt.partition('=') )
+            if name == 'display_edit' and eq:
+                opts.append( ( name, ';'.join([ value ] + parts[i+1:]) ) )
+                break
             opts.append( ( name, value if eq else None ) )
     return parts[0], opts
 
 def _hist_exprs( text ):
     return [ e.strip() for e in _hist_parts(text)[0].split(':') ]
 
-
-
-def _hist_with_args( expression, given ):
-    o = _parse_hist(expression) if isinstance(expression,str) else _hist_defaults([ expression ])
-    for name, v in given.items():
-        if v is None or v is False:
-            continue
-        if o[name] not in ( None, False ):
-            raise MCPLError(f'The histogram option {name} can not be given'
-                            ' both as an argument and in the expression'
-                            f' "{expression}"')
-        if name == 'bar' and not ( v is True or ( type(v) is int and v >= 2 ) ):
-            raise MCPLError('The histogram argument bar must be True or a number of at least 2'
-                            f' (not {v!r})')
-        if name == 'display_only':
-            _display_only_condition(v)
-        if name == 'bins':
-            v = _bins_arg(v,len(o['exprs']))
-        if name == 'range':
-            _check_range_option(name,len(o['exprs']),expression)
-            v = _as_range(v)
-        o[name] = v
-    _check_hist_options(o,expression)
-    return o

@@ -31,63 +31,41 @@ from ._common import MCPLError, _basename
 from ._reader import MCPLFile
 
 
-def _view( filename, skip, limit, pick, edit ):
-    from ._reader import _FileView
-    f = MCPLFile(filename)
-    if not ( skip or limit or pick is not None or edit is not None ):
-        return f
-    return _FileView(f,skip,limit,pick,edit)
-
 def _plot_backend( outfn, terminal, color = None, allow_overwrite = False ):
     from ._plotregistry import _save_backend, _show_backend
     if outfn:
         if not allow_overwrite and os.path.lexists(outfn):
-            raise MCPLError(f'The output file "{_basename(outfn)}" already exists.')
+            raise MCPLError(f'The output file "{_basename(outfn)}" already exists')
         bk = _save_backend(outfn)
         bk.check_format(outfn)
         return bk
     return _show_backend(terminal,color=color,
                          hint=' Use -t to show the histogram in the terminal.')
 
-def mcpltool_stats(filename,skip,limit,pick,edit,bad):
-    from ._stats import _PickedFile, dump_stats
-    f = _view(filename,skip,limit,pick,edit)
-    if MCPLFile(filename).nparticles == 0:
-        bad("Can not calculate statistics for an empty file")
-    if f.nparticles == 0:
-        bad("Can not calculate statistics when no particles are picked")
-    dump_stats(_PickedFile(f,None))
+def mcpltool_stats(filename,skip,limit,edit):
+    from ._stats import _collect_stats, _no_stats_text, dump_stats
+    with MCPLFile(filename,skip=skip,limit=limit,edit=edit) as f:
+        stats = _collect_stats(f,'all',False)
+        if stats is None:
+            raise MCPLError(_no_stats_text(f))
+    dump_stats(stats)
 
-def mcpltool_hist(filelist,hist,skip,limit,pick,edit,outfn,terminal,bad,color=None,
+def mcpltool_hist(filelist,o,skip,limit,edit,outfn,terminal,color=None,
                   allow_overwrite=False):
     from ._histfill import _fill
-    from ._histstring import _parse_hist
-    if not filelist:
-        bad("No input file specified")
-    #(the histogram string is already checked, see _cli):
-    o = _parse_hist(hist)
-    if o['print'] and ( outfn or color ):
-        bad("The histogram option print can not be used together with -o or --color.")
-    files = contextlib.ExitStack()
-    sources = [ files.enter_context(_view(fn,skip,limit,pick,edit)) for fn in filelist ]
-    try:
-        selection = tuple( None if e is None else e.expression for e in ( pick, edit ) )
+    with contextlib.ExitStack() as files:
+        sources = [ files.enter_context(MCPLFile(fn,skip=skip,limit=limit,edit=edit)) for fn in filelist ]
         #Unless the number of bins is given, it is chosen automatically, with at
         #most the resolution of the plot (if the backend has one, like the text
         #backends, whose plots are then fitted to the bins):
         bk = maxbins = None
         if not o['print']:
-            try:
-                bk = _plot_backend(outfn,terminal,color,allow_overwrite)
-            except MCPLError as e:
-                bad(str(e))
+            bk = _plot_backend(outfn,terminal,color,allow_overwrite)
             res = bk.resolution() if o['bins'] is None else None
             if res is not None:
                 maxbins = tuple(res) if len(o['exprs']) == 2 else res[0]
-        try:
-            h = _fill(sources,o,_maxbins=maxbins,selection=selection)
-        except MCPLError as e:
-            bad(str(e),'--hist')
+        #(errors of the histogram string are found before, by _cli):
+        h = _fill(sources,o,_maxbins=maxbins)
         if o['print']:
             print(h.to_text())
             return
@@ -95,12 +73,7 @@ def mcpltool_hist(filelist,hist,skip,limit,pick,edit,outfn,terminal,bad,color=No
         #(drawn with the bins exactly, with a whole number of columns each):
         if maxbins is not None:
             bk._fit_resolution(h._display_bins)
-        try:
-            if outfn:
-                print('Created ' + ', '.join(bk.save([figure(h)],outfn)))
-            else:
-                bk.show([figure(h)])
-        except MCPLError as e:
-            bad(str(e))
-    finally:
-        files.close()
+        if outfn:
+            print('Created ' + ', '.join(bk.save([figure(h)],outfn)))
+        else:
+            bk.show([figure(h)])

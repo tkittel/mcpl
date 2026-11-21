@@ -72,6 +72,32 @@ def _parse_count( text ):
         return None
     return int(d)
 
+def _as_limit( value ):
+    #A limit of None or 0 means all particles.
+    return None if value is None else ( _as_count(value,'limit') or None )
+
+def _as_skip( value ):
+    return 0 if value is None else _as_count(value,'skip')
+
+def _as_count( value, what ):
+    try:
+        ok = not isinstance(value,(bool,str)) and int(value) == value and value >= 0
+    except (TypeError,ValueError,OverflowError):
+        ok = False
+    if not ok:
+        raise MCPLError(f'{what} must be a number of particles (not {value!r})')
+    return int(value)
+
+def _listed( words, conjunction = 'and' ):
+    words = list(words)
+    if len(words) < 3:
+        return f' {conjunction} '.join(words)
+    return ', '.join(words[:-1]) + f', {conjunction} ' + words[-1]
+
+def _particle_range( n, skip, limit ):
+    first = min( skip or 0, n )
+    return first, n if limit is None else min( n, first + limit )
+
 def _determine_version():
     if os.environ.get('PYMCPLTOOL_FAKE_PYVERSION','').strip():
         return '99.99.99'

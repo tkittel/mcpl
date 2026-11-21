@@ -43,6 +43,7 @@ from ._records import (
     _fields_all,
     _fields_vector,
     _int_field,
+    _own_columns,
     _raise_first_failure,
     _RecordFormat,
     collect_fields,
@@ -107,7 +108,9 @@ class MCPLOutFile:
     Particles are added in blocks with add_particles(..), or one at a time
     with add_particle(..). The file must be closed with close(), which happens
     automatically at the end of a with-statement (files with names ending
-    with .mcpl.gz are gzipped when closed):
+    with .mcpl.gz are gzipped when closed). After an exception in the
+    with-statement, the file is left unfinished, like files of programs which
+    stopped before closing them (see repair):
 
        with MCPLOutFile('myfile.mcpl',
                         sourcename='MySimulation',
@@ -130,7 +133,7 @@ class MCPLOutFile:
                   blobs = None, stat_sum = None, opt_userflags = False,
                   opt_polarisation = False, opt_singleprec = True,
                   opt_universalpdgcode = 0, opt_universalweight = 0.0,
-                  blocklength = 10000, pick = None, edit = None,
+                  blocklength = 10000, edit = None,
                   userdata_layout = None, allow_overwrite = False,
                   _dry_run = False ):
         """Create new file. Like in the C API, ".mcpl" is appended to the
@@ -148,25 +151,23 @@ class MCPLOutFile:
         userdata_layout). The blocklength parameter controls how many particles
         added with add_particle(..) are buffered before being written.
 
-        If pick (an expression or a ParticleFilter) is given, only the
-        picked particles are written, and if edit (an expression or a
-        ParticleEdit) is given, it is applied to all particles before they are
-        written. For instance, MCPLOutFile("out.mcpl",pick="pdgcode ==
-        neutron",edit="z += 1m").
-        Note that stat:sum entries are not modified, so they should for
-        instance be scaled with hdr_scale_stat_sums(-1) when particle weights
-        are edited (see the guidelines for stat:sum entries).
+        If edit (an edit expression or a ParticleEdit) is given, only the
+        particles it keeps are written, with its changes. For instance,
+        MCPLOutFile("out.mcpl",edit="pdgcode == neutron; z += 1m").
+        Note that the stat:sum values are not changed, so for an edit which
+        filters on the positions of the particles in the file (fileidx), they
+        should be set to -1 (not available) with hdr_scale_stat_sums(-1)
+        (see the guidelines for stat:sum entries).
         """
         self._fh = None
         #(in dry-run mode, used by the dry_run options of the file operations
         #and mcpltool, everything is done except writing):
         self._dry_run = bool(_dry_run)
         #(only importing the expressions module when needed):
-        self._flt = self._edt = None
-        if pick is not None or edit is not None:
-            from ._expressions import _as_edit, _as_filter
-            self._flt = None if pick is None else _as_filter(pick)
-            self._edt = None if edit is None else _as_edit(edit)
+        self._edt = None
+        if edit is not None:
+            from ._expressions import _as_edit
+            self._edt = _as_edit(edit)
         if hasattr(filename,'__fspath__'):
             filename = os.fspath(filename)
         if isinstance(filename,bytes):
@@ -241,8 +242,23 @@ class MCPLOutFile:
         return self
 
     def __exit__(self, ttype, value, traceback):
-        if self._fh is not None:
+        if self._fh is None:
+            return
+        if ttype is None:
             self.close()
+            return
+        #(the particles added are written, but not their number or the
+        #stat:sum values):
+        fh = self._fh
+        try:
+            self._flush_pending()
+            if self._hdr_notwritten:
+                self._write_header()
+        except ( OSError, MCPLError ):
+            pass#(the exception of the with-statement is the one reported)
+        finally:
+            self._fh = None
+            fh.close()
 
     def __del__(self):
         if getattr(self,'_fh',None) is not None:
@@ -340,23 +356,25 @@ class MCPLOutFile:
 
     def enable_userdata(self, layout):
         """Enable per-particle userdata with the given layout, which is a
-        comma-separated list of fields "name:type" or "name:type[n]" (arrays
-        of n values), like "temp:float32,origin:int32,tags:uint8[3]". The
-        types are int8, uint8, int16, uint16, int32, uint32, int64, uint64,
-        float32, and float64. Names must start with a lowercase letter followed
-        by lowercase letters, digits, or underscores (names are required, also
-        for plain bytes like "data:uint8[27]", to avoid mixing up different
-        data with the same types when merging files). The names of the fields
-        of particles (x, ekin, userflags, ...) and position, direction,
-        polarisation, and wavelength can not be used. At most 65535 bytes per
-        particle are allowed. The userdata of the particles is given with the
-        userdata argument of add_particles and add_particle, which is required
-        for files with userdata (userdata = {} gives userdata with all bytes
-        zero). Files with userdata are written in MCPL
-        format version 4 (which older MCPL releases can not read). After
-        transfer_metadata(..., editable=True), and before the first particle
-        is added, another layout replaces the layout, and None removes the
-        userdata."""
+        comma-separated list of fields "name:type" or "name:type[n]" (arrays of
+        n values), optionally with a unit, like
+        "temp:float32:K,origin:int32,tags:uint8[3]". The types are int8, uint8,
+        int16, uint16, int32, uint32, int64, uint64, float32, and float64, and
+        the units are cm, MeV, ms, K, and deg (in this order, each at most
+        once), with powers and separated by dots (like cm^2.MeV). Names must
+        start with a lowercase letter followed by lowercase letters, digits, or
+        underscores (names are required, also for plain bytes like
+        "data:uint8[27]", to avoid mixing up different data with the same types
+        when merging files). The names of the fields of particles (x, ekin,
+        userflags, ...) and position, direction, polarisation, and wavelength
+        can not be used. At most 65535 bytes per particle are allowed. The
+        userdata of the particles is given with the userdata argument of
+        add_particles and add_particle, which is required for files with
+        userdata (userdata = {} gives userdata with all bytes zero). Files with
+        userdata are written in MCPL format version 4 (which older MCPL
+        releases can not read). After transfer_metadata(..., editable=True),
+        and before the first particle is added, another layout replaces the
+        layout, and None removes the userdata."""
         if layout is not None:
             from ._userdata import userdata_dtype
             userdata_dtype(layout)#validate
@@ -738,6 +756,13 @@ class MCPLOutFile:
             self._format = fmt
         return fmt
 
+    def _check_edit_stored(self):
+        for what, fields, stored in ( ( 'userflags', ( 'userflags', ), self._opt_userflags ),
+                                      ( 'polarisation', ( 'polx', 'poly', 'polz' ),
+                                        self._opt_polarisation ) ):
+            if not stored and self._edt.modified_fields.intersection(fields):
+                raise MCPLError(f'The {what} can not be changed in files without {what}')
+
     def _write_header(self):
         import struct
         assert self._hdr_notwritten
@@ -871,7 +896,7 @@ class MCPLOutFile:
             else:
                 raise MCPLError('Unsupported type of particles object (should'
                                 ' be MCPLParticleBlock or MCPLParticle)')
-            if self._flt is None and self._edt is None:
+            if self._edt is None:
                 if udarr is not None:
                     fields = dict(fields, userdata = udarr)
                 self._transfer(b,sel,fields)
@@ -883,16 +908,16 @@ class MCPLOutFile:
                 ocols, _ = collect_fields(fields)
                 self._fmt().resolve_wavelength(ocols, ocols.get('pdgcode', b.pdgcode))
                 b = _EditedParticleBlock(b,ocols)
-            #(picks and edits use the userdata given, if any):
-            def view( b ):
-                return b if udarr is None else _UserdataView(b,udarr,self._udlayout)
-            if self._flt is not None:
-                keep = self._flt(view(b))
-                b = b[keep]
+            self._check_edit_stored()
+            #(the edit uses the userdata given, if any):
+            kept, efields = self._edt._apply( b if udarr is None else
+                                              _UserdataView(b,udarr,self._udlayout) )
+            if kept is not None:
+                b = b[kept]
                 if udarr is not None:
-                    udarr = udarr[keep]
-            if self._edt is not None and len(b):
-                b = _EditedParticleBlock(b,self._edt(view(b)))
+                    udarr = udarr[kept]
+            if efields:
+                b = _EditedParticleBlock(b,efields)
             self._transfer(b,slice(None),
                            None if udarr is None else { 'userdata' : udarr })
             return
@@ -904,23 +929,22 @@ class MCPLOutFile:
                 n = len(udarr)
             udarr = _broadcast_userdata(udarr,n)
         self._fmt().resolve_wavelength(cols, cols.get('pdgcode'))
-        if self._flt is not None or self._edt is not None:
+        if self._edt is not None:
+            self._check_edit_stored()
             defaults = { 'pdgcode' : self._opt_universalpdgcode,
                          'weight' : self._opt_universalweight }
             blk = _ArrayBlock(cols,n,defaults,udarr,self._udlayout)
-            if self._flt is not None:
-                keep = np.flatnonzero(self._flt(blk))
-                if not len(keep):
-                    return
-                n = len(keep)
-                if udarr is not None:
-                    udarr = udarr[keep]
-                blk = _ArrayBlock({ f : getattr(blk,f)[keep] for f in _block_fields },
-                                  n,defaults,udarr,self._udlayout)
+            kept, efields = self._edt._apply(blk)
             cols = { f : getattr(blk,f) for f in _block_fields if f in cols }
-            if self._edt is not None:
-                cols.update(self._edt(blk))
-                self._fmt().resolve_wavelength(cols, cols.get('pdgcode'))
+            if kept is not None:
+                if not len(kept):
+                    return
+                cols = { k : np.broadcast_to(v,(n,))[kept] for k, v in cols.items() }
+                n = len(kept)
+                if udarr is not None:
+                    udarr = udarr[kept]
+            cols.update(efields)
+            self._fmt().resolve_wavelength(cols, cols.get('pdgcode'))
         self._check_unstored(cols.get)
         if udarr is not None:
             cols['userdata'] = udarr
@@ -959,7 +983,7 @@ class MCPLOutFile:
             return
         if particle is None:
             self._check_userdata_given('add_particle')
-        if ( self._flt is not None or self._edt is not None ) and particle is None:
+        if self._edt is not None and particle is None:
             vecs = ('position','direction','polarisation')
             self.add_particles(**{ k : ( [v] if k in vecs else np.atleast_1d(v) )
                                    for k,v in fields.items() })
@@ -1043,6 +1067,8 @@ class MCPLOutFile:
             udarr = overrides.pop('userdata')
             if not isinstance(udarr,np.ndarray) or udarr.dtype != self._userdata_dtype():
                 udarr, _ = self._userdata_arg(udarr,'add_particles')
+        #(whether values other than those of the edited block are given):
+        given = bool(overrides)
         edits = getattr(block,'_edits',None)
         if edits:
             #Edited block: transfer packed data, with edited fields as overrides
@@ -1094,11 +1120,13 @@ class MCPLOutFile:
             checks.append( ( m, lambda i : 'add_particles asked to transfer particle'
                              f' with weight {weight[i]:g} into a file with universal'
                              f' weight of {self._opt_universalweight:g}' ) )
-        if ocols:
+        if not given:
+            #(the edited block has the values, with packed directions, see
+            #_nonfinite_masks):
+            src = block[sel]
+        else:
             src = _Columns(n,lambda name : ( ocols[name] if name in ocols
                                              else getattr(block,name)[sel] ))
-        else:
-            src = block[sel]
         for name, m in _nonfinite_masks(src,self._opt_polarisation,
                                         not self._opt_universalweight).items():
             checks.append( ( m, ( 'add_particles asked to transfer particle with'
@@ -1108,10 +1136,16 @@ class MCPLOutFile:
                                                          ' particle with negative weight' ) ) )
         _raise_first_failure(checks)
         src_singleprec = ( data.dtype['x'].itemsize == 4 )
-        if not ocols and block._fmtversion != 2 and data.dtype == self._fmt().dtype:
+        same_format = ( block._fmtversion != 2 and data.dtype == self._fmt().dtype )
+        if same_format and not ocols:
             #Particle data is encoded in exactly the same manner in source and
             #target, so simply transfer the bytes:
             arr = data
+        elif same_format and set(ocols).issubset(_own_columns):
+            #(only the changed values are packed):
+            fmt = self._fmt()
+            arr = fmt.override(data,ocols)
+            self._nclamped += fmt.nclamped_last
         else:
             cols = { 'x' : block.x[sel], 'y' : block.y[sel], 'z' : block.z[sel],
                      'ux' : block.ux[sel], 'uy' : block.uy[sel], 'uz' : block.uz[sel],
@@ -1195,8 +1229,6 @@ class _DryRunHandle:
         pass
     def seek(self, pos):
         pass
-    def tell(self):
-        return 0
     def close(self):
         pass
 

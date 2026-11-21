@@ -29,69 +29,97 @@ import decimal
 import math
 import os
 
-from ._common import MCPLError
-from ._exprcore import _dimstr
-from ._expressions import ParticleFilter, ParticleValue, _as_expression
+from ._common import MCPLError, _listed
+from ._expr_eval import _dimstr
+from ._expressions import ParticleValue, _as_edit, _as_expression, _expr_of
 from ._exprplot import _plot_unit, _PlotValue
 from ._exprunits import _dim_unknown
 from ._histstring import (
-    _as_range,
     _auto_logx,
     _check_range,
+    _default_maxpoints,
     _display_by,
-    _display_only_condition,
 )
 from ._numpy import np
 from ._particles import _pdg_colors
 from ._reader import MCPLFile
 
 
-def _is_file( s ):
-    return hasattr(s,'particle_blocks') and hasattr(s,'_filename')
-
 def _as_files( sources ):
-    if isinstance(sources,(str,bytes,os.PathLike)) or _is_file(sources):
+    if isinstance(sources,(str,bytes,os.PathLike,MCPLFile)):
         sources = [ sources ]
     res = []
     for s in sources:
-        name = s._filename if _is_file(s) else s
+        name = s._filename if isinstance(s,MCPLFile) else s
         res.append( (os.path.basename(os.fsdecode(name)),s) )
-    if not res:
-        raise MCPLError('No files given')
+    assert res#(mcpl.histogram takes one file)
     return res
 
-def _blocks( source, flt ):
-    if not _is_file(source):
+def _blocks( source ):
+    if not isinstance(source,MCPLFile):
         with MCPLFile(source) as f:
-            yield from _blocks(f,flt)
+            yield from f.particle_blocks
         return
-    for b in source.particle_blocks:
-        yield b[flt(b)] if flt is not None else b
+    yield from source.particle_blocks
 
 class _DisplayByValue:
     def __init__( self, expr ):
         self._v = _as_expression(ParticleValue,expr)
+        self.expr = _expr_of(self._v)
         self.expression = self._v.expression
-        self.field = self._v._e.field
+        self.field = self.expr.field
         self._is_bool = None
     def __call__( self, block ):
         return self._v(block)
     def keys( self, values ):
-        if len(values):
+        keys, index = _distinct(values)
+        return self._checked(keys), index
+    def block_keys( self, b, defined, shared = None ):
+        if shared is None:
+            return self.keys(np.asarray(self(b),dtype=float)[defined])
+        keys, index = shared.distinct(self,b)
+        index = index[defined]
+        present = np.bincount(index,minlength=len(keys)) > 0
+        if not present.all():
+            keys, index = keys[present], ( np.cumsum(present) - 1 )[index]
+        return self._checked(keys), index
+    def _checked( self, keys ):
+        if len(keys):
             #(labels as a condition only if all values, in all blocks, are 0 or 1):
-            b01 = bool(np.all((values==0)|(values==1)))
+            b01 = bool(np.all((keys==0)|(keys==1)))
             self._is_bool = b01 if self._is_bool is None else self._is_bool and b01
-        keys, index = np.unique(values,return_inverse=True)
         if len(keys) > 1000:
-            raise MCPLError(f'The expression "{self.expression}" of display_by has too many'
+            raise MCPLError(f'The expression "{self._v.expression_original}" of display_by has too many'
                             ' different values (more than 1000)')
-        return keys, index.ravel()
+        return keys
+
+def _distinct( values ):
+    #As np.unique(values,return_inverse=True), but faster:
+    keys = np.unique(values)
+    return keys, np.searchsorted(keys,values).ravel()
+
+class _SharedKeys:
+    #Given anew with each block to all fillers filling from it, so the
+    #display_by values and display_edit masks are found once per block:
+    def __init__( self ):
+        self._found = {}#(block, expression) -> (keys, index)
+        self._shown = {}#(block, display_edit) -> the edited block
+    def shown( self, display, b ):
+        key = ( id(b), display.expression )
+        if key not in self._shown:
+            self._shown[key] = display(b)
+        return self._shown[key]
+    def distinct( self, dby, b ):
+        key = ( id(b), dby.expression )
+        if key not in self._found:
+            self._found[key] = _distinct(np.asarray(dby(b),dtype=float))
+        return self._found[key]
 
 def _display_by_label( display_by, key, unicode = False ):
     if display_by is None or key is None:
         #No display_by, or no particles (so no values of its expression):
         return None
-    name = display_by._v._e.value_label(key,unicode)
+    name = display_by.expr.value_label(key,unicode)
     if name is not None:
         return name
     if key in (0.0,1.0) and display_by._is_bool:
@@ -229,6 +257,7 @@ class _PointSet3DData(_HistData):
         self.expressions, self.units = list(expressions), list(units)
         self.notes = [ None ] * 3
         self.nparticles = nparticles#(of which the points were chosen)
+        self.equal = False#(the same scale on all axes)
         self.groups = {}
         self.colors = {}#(label -> colour index, see _figures.StepHist)
 
@@ -281,12 +310,10 @@ class _DomainNote:
     def __init__( self, value ):
         self._v, self._seen, self._left_out = value, {}, False
     def add( self, b ):
-        seen = self._v.domain_values(b)
-        if not seen:
-            return
+        seen, all_defined = self._v.domain_values(b)
         for field, vals in seen.items():
             self._seen.setdefault(field,set()).update(vals)
-        self._left_out = self._left_out or not self._v._e.domain_mask(b).all()
+        self._left_out = self._left_out or not all_defined
     def note( self, unicode = False ):
         return self._v.domain_note(self._seen,unicode) if self._left_out else None
 
@@ -325,7 +352,7 @@ def _nice_range( lo, hi ):
                          for k in ( klo, khi ) )
             if ( nhi - nlo ) - span <= _nice_waste * span:
                 return min( nlo, lo ), max( nhi, hi )
-    return lo, hi
+    assert False#(the smallest step adds at most 2% of the range, see _nice_waste)
 
 def _make_edges( rng, bins, logx, name = 'range', auto = False ):
     lo, hi = rng
@@ -357,78 +384,73 @@ def _nice_nbins( maxbins ):
                         best = (ndiv,n)
     return best[1] if best else maxbins
 
-def _auto_nbins( neff, nbins, ndim = 1 ):
+def _auto_nbins( nentries, nbins, ndim = 1 ):
     #nentries^(1/(ndim+1)): the square-root rule for ndim=1, and for ndim=2 as
     #many entries per bin as bins per axis. Then the closest divisor of nbins,
     #so the bins can be merged exactly.
-    target = max( 1.0, neff ) ** ( 1.0 / ( ndim + 1 ) )
+    target = max( 1.0, nentries ) ** ( 1.0 / ( ndim + 1 ) )
     target = max( 10, min( 400, round(target) ) )
     divs = [ d for d in _range(1,nbins+1) if nbins % d == 0 ]
     return min( divs, key = lambda d : abs(math.log(d/target)) )
 
-def _neff( sumw, sumw2 ):
-    return sumw * sumw / sumw2 if sumw2 > 0.0 else 0.0
-
 _range = range#(the name range is shadowed by arguments below)
 
-def _selection_title( pick = None, edit = None, display_only = None ):
-    return '\n'.join( f'{what}: {e}' for what, e in ( ('pick',pick), ('edit',edit),
-                                                      ('display_only',display_only) )
+def _selection_title( edit = None, display_edit = None ):
+    return '\n'.join( f'{what}: {e}' for what, e in ( ('edit',edit),
+                                                      ('display_edit',display_edit) )
                       if e is not None ) or None
 
-def _fill( files, o, pick = None, _maxbins = None, selection = ( None, None ) ):
+def _fill( files, o, _maxbins = None ):
     files = _as_files(files)
-    filler = _filler_for(o,pick = pick,labels = [ fl for fl,_ in files ],_maxbins = _maxbins)
-    filler._selection = selection
-    flt = filler.pick
+    filler = _filler_for(o,labels = [ fl for fl,_ in files ],_maxbins = _maxbins)
+    edits = { src.edit.expression if isinstance(src,MCPLFile) and src.edit is not None else None
+              for _,src in files }
+    filler._selection = edits.pop() if len(edits) == 1 else None
     if filler.needs_range:
         for flabel,src in files:
-            for b in _blocks(src,flt):
+            for b in _blocks(src):
                 filler.add_range(flabel,b)
         filler.start_fill()
     for flabel,src in files:
-        for b in _blocks(src,flt):
+        for b in _blocks(src):
             filler.add(flabel,b)
     return filler.result()
 
-def _filler_for( o, pick = None, labels = ( None, ), _maxbins = None ):
+def _filler_for( o, labels = ( None, ), _maxbins = None ):
     bins = o['bins'] or 'auto'
     #(with several files, 1D histograms have a curve for each file, unless
     #display_by is given, instead of one for each particle type in each file,
     #while 2D histograms and 3D plots combine the files):
     by_file = len(labels) > 1 and o['display_by'] is None and len(o['exprs']) == 1
     display_by = None if by_file else _display_by(o)
-    display_only = ( _display_only_condition(o['display_only'])
-                     if o['display_only'] is not None else None )
     if len(o['exprs']) == 3:
-        return _PointSet3DFiller(o['exprs'],pick = pick,points = o['points'],
-                               unweighted = o['unweighted'],display_by = display_by,
-                               display_only = display_only)
+        return _PointSet3DFiller(o['exprs'],maxpoints = o['maxpoints'],
+                                 unweighted = o['unweighted'],display_by = display_by,
+                                 equal = o['equal'],display_edit = o['display_edit'])
     if len(o['exprs']) == 2:
-        return _Hist2DFiller(o['exprs'][0],o['exprs'][1],pick = pick,bins = bins,
+        return _Hist2DFiller(o['exprs'][0],o['exprs'][1],bins = bins,
                              xrange = o['xrange'],yrange = o['yrange'],
                              unweighted = o['unweighted'],_maxbins = _maxbins,
-                             logz = o['logz'] is not False,equal = o['equal'],
-                             display_only = display_only,logx = o['logx'],
-                             logy = o['logy'] or False)
+                             logz = o['logz'],equal = o['equal'],
+                             display_edit = o['display_edit'],logx = o['logx'],
+                             logy = o['logy'])
     if o['bar'] is not False:
-        return _HistDiscreteFiller(o['exprs'][0],pick = pick,
-                          limit = 10 if o['bar'] is True else o['bar'],
-                          unweighted = o['unweighted'],logy = o['logy'],labels = labels,
-                          display_only = display_only)
-    return _Hist1DFiller(o['exprs'][0],pick = pick,bins = bins,range = o['range'],
+        return _HistDiscreteFiller(o['exprs'][0],
+                                   limit = 10 if o['bar'] is True else o['bar'],
+                                   unweighted = o['unweighted'],logy = o['logy'],
+                                   labels = labels,display_edit = o['display_edit'])
+    return _Hist1DFiller(o['exprs'][0],bins = bins,range = o['range'],
                          logx = o['logx'],unweighted = o['unweighted'],display_by = display_by,
                          lethargy = o['lethargy'],
-                         logy = o['logy'] or False,labels = labels,_maxbins = _maxbins,
-                         display_only = display_only)
+                         logy = o['logy'],labels = labels,_maxbins = _maxbins,
+                         display_edit = o['display_edit'])
 
 class _Filler:
     #If needs_range, blocks go first to add_range (to find the ranges), and
     #after start_fill to add. result() is the histogram of the blocks so far.
     needs_range = False
-    def __init__( self, expressions, pick, unweighted, labels, display_only = None ):
-        self.pick = _as_expression(ParticleFilter,pick)
-        self._only = _as_expression(ParticleFilter,display_only)
+    def __init__( self, expressions, unweighted, labels, display_edit = None ):
+        self._display = _as_edit(display_edit)
         self._vals = [ _PlotValue(e) for e in expressions ]
         #(ranges whose units are checked when the units of the expressions are
         #known, see _range_of):
@@ -440,15 +462,34 @@ class _Filler:
         self._lims = [ [ np.inf, -np.inf ] for _ in expressions ]
         self._positive = [ False for _ in expressions ]
 
-    #(the pick and edit applied to the particles before they are given to the
-    #filler, as expressions, for the title, see _selection_title):
-    _selection = ( None, None )
+    #(the expression of the edit applied to the particles before they are
+    #given to the filler, for the title, see _selection_title):
+    _selection = None
+
+    def _need_equal( self ):
+        if _dim_unknown in ( v.dim for v in self._vals ):
+            self._unchecked.append(self._check_equal)
+        else:
+            self._check_equal()
+    def _check_equal( self ):
+        dims = [ v.dim for v in self._vals ]
+        if any( d != dims[0] for d in dims ):
+            raise MCPLError('Equal scales of the axes (the histogram option "equal")'
+                            ' need expressions with the same units, not'
+                            f' {_listed(_dimstr(d) for d in dims)} (of'
+                            f' {_listed(v.expression_original for v in self._vals)})')
 
     @property
     def _title( self ):
-        pick, edit = self._selection
-        return _selection_title(pick or ( self.pick and self.pick.expression ),edit,
-                                self._only and self._only.expression)
+        return _selection_title(self._selection,self._display and self._display.expression)
+
+    def add( self, flabel, b, shared = None ):
+        self._add(flabel,self._shown(b,shared),shared)
+
+    def _shown( self, b, shared = None ):
+        if self._display is None:
+            return b
+        return self._display(b) if shared is None else shared.shown(self._display,b)
 
     def _curves( self, sums, limit, field, name, flabel = None ):
         shown, rest = _top_keys(sums,limit)
@@ -466,13 +507,9 @@ class _Filler:
     def _display_by_values( self, dby, b, defined ):
         return np.asarray(dby(b),dtype=float)[defined]
 
-    def _used( self, b ):
-        return None if self._only is None else np.asarray(self._only(b),dtype=bool)
-
     def _values( self, b ):
-        used = self._used(b)
         for n in self._notes:
-            n.add(b if used is None else b[used])
+            n.add(b)
         vals = [ np.asarray(v(b),dtype=float) for v in self._vals ]
         for check in self._unchecked:#(now that the units are known)
             check()
@@ -480,18 +517,14 @@ class _Filler:
         w = np.broadcast_to(b.weight if self._weighted else 1.0,(len(b),))
         #(values are NaN where the expressions are not defined):
         defined = ~np.any([ np.isnan(v) for v in vals ],axis=0)
-        if used is not None:
-            defined &= used
         if not defined.all():
             vals, w = [ v[defined] for v in vals ], w[defined]
         return vals, w, defined
 
-    def add_range( self, flabel, b ):
-        used = self._used(b)
+    def add_range( self, flabel, b, shared = None ):
+        b = self._shown(b,shared)
         for lim, v, positive in zip(self._lims,self._vals,self._positive):
             x = np.asarray(v(b),dtype=float)
-            if used is not None:
-                x = x[used]
             x = x[np.isfinite(x)&(x>0)] if positive else x[np.isfinite(x)]
             if len(x):
                 lim[0], lim[1] = min(lim[0],x.min()), max(lim[1],x.max())
@@ -499,16 +532,13 @@ class _Filler:
     def _found_range( self, i, log = False, nice = True ):
         lo, hi = self._lims[i]
         if not lo <= hi:
-            only = ( f', or none with display_only={self._only.expression}'
-                     if self._only is not None else '' )
-            raise MCPLError(f'No values to histogram (no particles picked{only}?)')
+            raise MCPLError('No values to histogram (no particles kept?)')
         if hi - lo <= 1e-12 * max( abs(lo), abs(hi) ):
             #(values which are equal, or only differ by rounding errors):
             return ( lo/2, lo*2 ) if log else ( lo - 1.0, hi + 1.0 )
         return ( lo, hi ) if log or not nice else _nice_range(lo,hi)
 
     def _range_of( self, rng, i, name ):
-        rng = _as_range(rng,name)
         _check_range(rng,self._vals[i],name)
         if rng is not None and self._vals[i].dim == _dim_unknown:
             #(e.g. of userdata, see _values):
@@ -516,11 +546,11 @@ class _Filler:
         return ( rng.lo, rng.hi ) if rng is not None else None
 
 class _Hist1DFiller(_Filler):
-    def __init__( self, expression, pick = None, bins = 'auto', range = None,
-                  logx = False, unweighted = False, display_by = None,
-                  lethargy = False, max_curves = 8, logy = False,
-                  labels = ( None, ), _maxbins = None, display_only = None ):
-        super().__init__([ expression ],pick,unweighted,labels,display_only)
+    def __init__( self, expression, bins = 'auto', range = None,
+                  logx = 'auto', unweighted = False, display_by = None,
+                  lethargy = False, max_curves = 8, logy = 'auto',
+                  labels = ( None, ), _maxbins = None, display_edit = None ):
+        super().__init__([ expression ],unweighted,labels,display_edit)
         self._dby = _DisplayByValue(display_by) if display_by is not None else None
         #(with logx='auto', it is decided from the range, see _auto_logx):
         self._logx = True if lethargy else logx
@@ -545,13 +575,14 @@ class _Hist1DFiller(_Filler):
         self._nbins = _nice_nbins(self._maxbins or 1200) if self._auto else int(self._bins)
         self._edges = _make_edges(self._range,self._nbins,self._logx,auto=self._auto)
         self._acc = {}#(file label,display_by key) -> [contents,sumw2,underflow,overflow]
+        self._nentries = 0#(in the range, with non-zero weights, see _auto_nbins)
 
-    def add( self, flabel, b ):
+    def _add( self, flabel, b, shared ):
         edges, dby = self._edges, self._dby
         n = len(edges) - 1
         ( v, ), w, defined = self._values(b)
         if dby is not None:
-            keys, kidx = dby.keys(self._display_by_values(dby,b,defined))
+            keys, kidx = dby.block_keys(b,defined,shared)
         else:
             keys, kidx = [ None ], np.zeros(len(v),dtype=np.intp)
         #(all curves at once: the sums by curve and bin, below and above):
@@ -559,6 +590,7 @@ class _Hist1DFiller(_Filler):
         inside = ( v >= edges[0] ) & ( v <= edges[-1] )
         flat = kidx[inside] * n + _bin_index(v[inside],edges,self._logx)
         wi = w[inside]
+        self._nentries += int(np.count_nonzero(wi))
         sums = np.bincount(flat,weights=wi,minlength=nk*n).reshape(nk,n)
         sums2 = np.bincount(flat,weights=wi*wi,minlength=nk*n).reshape(nk,n)
         under, over = ( np.bincount(kidx[m],weights=w[m],minlength=nk)
@@ -573,12 +605,10 @@ class _Hist1DFiller(_Filler):
     def result( self ):
         edges, nbins, dby = self._edges, self._nbins, self._dby
         acc = { k : list(a) for k, a in self._acc.items() }
-        #With automatic binning, merge the bins according to the effective number
-        #of entries:
+        #With automatic binning, merge the bins according to the number of
+        #entries:
         if self._auto:
-            sumw = sum( a[0].sum() for a in acc.values() )
-            sumw2 = sum( a[1].sum() for a in acc.values() )
-            k = nbins // _auto_nbins(_neff(sumw,sumw2),nbins)
+            k = nbins // _auto_nbins(self._nentries,nbins)
             if k > 1:
                 edges = edges[::k]
                 for a in acc.values():
@@ -612,9 +642,9 @@ class _Hist1DFiller(_Filler):
         return h
 
 class _HistDiscreteFiller(_Filler):
-    def __init__( self, expression, pick = None, limit = 10, unweighted = False,
-                  logy = None, labels = ( None, ), display_only = None ):
-        super().__init__([ expression ],pick,unweighted,labels,display_only)
+    def __init__( self, expression, limit = 10, unweighted = False,
+                  logy = 'auto', labels = ( None, ), display_edit = None ):
+        super().__init__([ expression ],unweighted,labels,display_edit)
         #(the units of fields of the userdata are checked with the values):
         if self._vals[0].dim not in ( None, _dim_unknown ):
             self._not_whole()
@@ -623,9 +653,9 @@ class _HistDiscreteFiller(_Filler):
 
     def _not_whole( self ):
         raise MCPLError('Bar charts are of whole numbers without units, like pdgcode'
-                        f' or round(x/cm), not of "{self._vals[0].expression}"')
+                        f' or round(x/cm), not of "{self._vals[0].expression_original}"')
 
-    def add( self, flabel, b ):
+    def _add( self, flabel, b, shared ):
         ( v, ), w, _ = self._values(b)
         if self._vals[0].dim is not None or not np.all( v == np.floor(v) ):
             self._not_whole()
@@ -634,14 +664,13 @@ class _HistDiscreteFiller(_Filler):
         for k, s in zip(keys.tolist(),np.bincount(idx,weights=w,minlength=len(keys))):
             sums[int(k)] = sums.get(int(k),0.0) + float(s)
         if len(sums) > 1000:
-            raise MCPLError(f'Bar chart of "{self._vals[0].expression}" has too many'
+            raise MCPLError(f'Bar chart of "{self._vals[0].expression_original}" has too many'
                             ' different values (more than 1000)')
 
     def result( self ):
         e = self._vals[0]
         h = _HistDiscreteData(e.expression,weighted=self._weighted,title=self._title)
-        if self._logy is not None:
-            h.logy = self._logy
+        h.logy = self._logy
         h.note, h._plot_notes['x'] = ( self._notes[0].note(u) for u in ( False, True ) )
         #(the sums of all values, of all files):
         h._value_sums = {}
@@ -650,41 +679,30 @@ class _HistDiscreteFiller(_Filler):
                 h._value_sums[k] = h._value_sums.get(k,0.0) + v
         multifile = len(self._labels) > 1
         for flabel, sums in self._sums.items():
-            for keys, lbl, plbl, color in self._curves(sums,self._limit,e._e.field,
-                                                       lambda k, u : e._e.value_label(k,u) or str(k),
+            for keys, lbl, plbl, color in self._curves(sums,self._limit,e.expr.field,
+                                                       lambda k, u : e.expr.value_label(k,u) or str(k),
                                                        flabel if multifile else None):
                 h.contents[lbl] = sum( sums[k] for k in keys )
                 h._add_label(lbl,plbl,color)
         return h
 
 class _Hist2DFiller(_Filler):
-    def __init__( self, xexpression, yexpression, pick = None, bins = 'auto',
+    def __init__( self, xexpression, yexpression, bins = 'auto',
                   xrange = None, yrange = None, unweighted = False,
-                  _maxbins = None, logz = True, equal = False, display_only = None,
-                  logx = False, logy = False ):
-        super().__init__([ xexpression, yexpression ],pick,unweighted,( None, ),
-                         display_only)
+                  _maxbins = None, logz = 'auto', equal = False, display_edit = None,
+                  logx = 'auto', logy = 'auto' ):
+        super().__init__([ xexpression, yexpression ],unweighted,( None, ),display_edit)
         self._bins, self._maxbins, self._logz, self._equal = bins, _maxbins, logz, equal
-        #(logarithmic axes, or 'auto' to decide from the ranges, see _auto_logx):
-        self._log = [ logx, logy ]
+        #(logarithmic axes, or 'auto' to decide from the ranges, see _auto_logx,
+        #except with equal scales, whose axes are not logarithmic):
+        self._log = [ False if equal and lg == 'auto' else lg for lg in ( logx, logy ) ]
         self._positive = [ lg is True for lg in self._log ]
         if equal:
-            #(checked when the units are known, e.g. of userdata, see _values):
-            if _dim_unknown in ( self._vals[0].dim, self._vals[1].dim ):
-                self._unchecked.append(self._check_equal)
-            else:
-                self._check_equal()
+            self._need_equal()
         self._ranges = [ self._range_of(xrange,0,'xrange'), self._range_of(yrange,1,'yrange') ]
         self.needs_range = None in self._ranges
         if not self.needs_range:
             self._setup()
-
-    def _check_equal( self ):
-        if self._vals[0].dim != self._vals[1].dim:
-            raise MCPLError('Equal scales of the axes (the histogram option "equal")'
-                            ' need expressions with the same units, not'
-                            f' {_dimstr(self._vals[0].dim)} and {_dimstr(self._vals[1].dim)}'
-                            f' (of {self._vals[0].expression} and {self._vals[1].expression})')
 
     def start_fill( self ):
         for i, r in enumerate(self._ranges):
@@ -710,9 +728,9 @@ class _Hist2DFiller(_Filler):
         self._xe, self._ye = ( _make_edges(r,n,lg,name,self._auto) for r, n, lg, name in
                                zip(self._ranges,(bx,by),self._log,('xrange','yrange')) )
         self._contents = np.zeros((bx,by))
-        self._sumw, self._sumw2 = 0.0, 0.0
+        self._nentries = 0#(see _auto_nbins)
 
-    def add( self, flabel, b ):
+    def _add( self, flabel, b, shared ):
         xe, ye = self._xe, self._ye
         ( x, y ), w, _ = self._values(b)
         inside = ( x >= xe[0] ) & ( x <= xe[-1] ) & ( y >= ye[0] ) & ( y <= ye[-1] )
@@ -722,14 +740,13 @@ class _Hist2DFiller(_Filler):
         wi = w[inside]
         self._contents += np.bincount(flat,weights=wi,
                                       minlength=self._bx*self._by).reshape(self._bx,self._by)
-        self._sumw += float(wi.sum())
-        self._sumw2 += float((wi*wi).sum())
+        self._nentries += int(np.count_nonzero(wi))
 
     def result( self ):
         xe, ye, contents, bx, by = self._xe, self._ye, self._contents, self._bx, self._by
         if self._auto:
-            neff = _neff(self._sumw,self._sumw2)
-            kx, ky = bx // _auto_nbins(neff,bx,2), by // _auto_nbins(neff,by,2)
+            n = self._nentries
+            kx, ky = bx // _auto_nbins(n,bx,2), by // _auto_nbins(n,by,2)
             if kx > 1 or ky > 1:
                 xe, ye = xe[::kx], ye[::ky]
                 contents = contents.reshape(bx//kx,kx,by//ky,ky).sum(axis=(1,3))
@@ -764,16 +781,19 @@ def _index_random( fileidx ):
 class _PointSet3DFiller(_Filler):
     #Weighted sampling of Efraimidis and Spirakis: the particles with the
     #largest u^(1/w), with u from _index_random.
-    def __init__( self, expressions, pick = None, points = None, unweighted = False,
-                  display_by = None, max_curves = 8, display_only = None ):
-        super().__init__(list(expressions),pick,unweighted,( None, ),display_only)
-        self._npoints = points or 5000
+    def __init__( self, expressions, maxpoints = None, unweighted = False,
+                  display_by = None, max_curves = 8, equal = False, display_edit = None ):
+        super().__init__(list(expressions),unweighted,( None, ),display_edit)
+        self._npoints = maxpoints or _default_maxpoints
+        self._equal = equal
+        if equal:
+            self._need_equal()
         self._dby = _DisplayByValue(display_by) if display_by is not None else None
         self._max_curves = max_curves
         self._keys, self._pts, self._sv = np.zeros(0), np.zeros((0,3)), np.zeros(0)
         self._n = 0
 
-    def add( self, flabel, b ):
+    def _add( self, flabel, b, shared ):
         vals, w, defined = self._values(b)
         pts = np.column_stack(vals)
         sv = ( self._display_by_values(self._dby,b,defined) if self._dby is not None
@@ -794,12 +814,15 @@ class _PointSet3DFiller(_Filler):
         pts, dby = self._pts, self._dby
         units = []
         for i, v in enumerate(self._vals):
-            lo, hi = ( pts[:,i].min(), pts[:,i].max() ) if len(pts) else ( 0.0, 1.0 )
+            #(with equal scales, the same unit for all axes, from all values):
+            col = pts if self._equal else pts[:,i]
+            lo, hi = ( col.min(), col.max() ) if len(pts) else ( 0.0, 1.0 )
             units.append(_plot_unit(v.dim,lo,hi,False,v.wavelength))
         res = _PointSet3DData([ v.expression for v in self._vals ],weighted = self._weighted,
                        title = self._title,units = [ u for u, _ in units ],
                        nparticles = self._n)
         res.notes = [ n.note() for n in self._notes ]
+        res.equal = self._equal
         res._points = pts#(all points, in the units of the values, see _histogram)
         scaled = pts / np.array([ s for _, s in units ]) if len(pts) else pts
         if dby is None:

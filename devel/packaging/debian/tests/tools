@@ -6,8 +6,8 @@ cd "$AUTOPKGTEST_TMP"
 mcpltool --version
 mcpltool "$ex"
 mcpltool -S "$ex"
-mcpltool -t "ekin/MeV;logx" "$ex"
-mcpltool -e -p "pdgcode == neutron" "$ex" neutrons.mcpl.gz
+mcpltool -t -H "ekin/MeV;logx" "$ex"
+mcpltool -x -e "pdgcode == neutron" "$ex" neutrons.mcpl.gz
 mcpltool neutrons.mcpl.gz
 python3 -c 'import mcpl,sys; print(mcpl.MCPLFile(sys.argv[1]).nparticles)' \
   neutrons.mcpl.gz

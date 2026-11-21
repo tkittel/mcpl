@@ -25,7 +25,7 @@
 __all__ = []
 
 from ._messages import _info, _warning
-from ._reader import MCPLFile, _blocks_in_range, _particle_range
+from ._reader import MCPLFile
 from ._writer import MCPLOutFile
 
 
@@ -34,32 +34,19 @@ def _shell_arg( expression ):
     #characters which are special inside double quotes are not allowed)
     return f'"{expression}"'
 
-def _range_options( skip, limit, pick, edit ):
+def _option_arg( text ):
+    #A first statement or expression starting with "-" is put in parentheses,
+    #as it would otherwise be taken as an option:
+    if text.startswith('-'):
+        first, sep, rest = text.partition(';')
+        text = f'({first.strip()})' + sep + rest
+    return _shell_arg(text)
+
+def _range_options( skip, limit, edit ):
     opts = ( [ f'-l{limit}' ] if limit else [] ) + ( [ f'-s{skip}' ] if skip else [] )
-    for opt, e in ( ('-p',pick), ('-E',edit) ):
-        if e is not None:
-            opts += [ opt, _shell_arg(e) ]
+    if edit is not None:
+        opts += [ '-e', _option_arg(edit) ]
     return opts
-
-def _statsum_marking( f, skip, limit, pick, edit, keepstatsum = False ):
-    if not any( v is not None for v in f.stat_sum.values() ):
-        return None
-    n = f.nparticles
-    if n > 0 and ( ( skip or 0 ) > 0 or 0 < ( limit or 0 ) < n
-                   or ( pick is not None and pick._uses_fileidx ) ):
-        return 'positions'
-    if not keepstatsum and edit is not None and 'weight' in edit.modified_fields:
-        return 'weights'
-    return None
-
-def _tool_check_outfn( fn, inputs, allow_overwrite = False ):
-    from ._common import MCPLError
-    from ._writer import _check_merge_output
-    try:
-        _check_merge_output( fn, inputs, allow_overwrite )
-    except MCPLError as e:
-        return f'{e}.'
-    return None
 
 def _mcpltool_close(outfile):
     if not outfile._gzip_at_close or outfile._dry_run:
@@ -71,59 +58,43 @@ def _mcpltool_close(outfile):
         return outfile.filename
     return outfile.filename + '.gz'
 
-def _mcpltool_extract(filelist, limit, skip, pick, edit, preventcomment,
-                      keepstatsum, dry_run, bad, allow_overwrite = False):
-    if len(filelist) > 2:
-        bad("Too many arguments.")
-    if len(filelist) != 2:
-        bad("Must specify both input and output files with --extract.")
-    outfn = filelist[1]
-    err = _tool_check_outfn( outfn, filelist[:1], allow_overwrite )
-    if err:
-        bad(err)
-    limit = limit or 0
-    skip = skip or 0
-    with MCPLFile(filelist[0],raw_strings=True) as fi:
-        #Only warn about NaN or infinite values in the particles in the range
-        #given by -s and -l:
-        fi._check_nonfinite = False
+def _extraction_comment( skip, limit, edit ):
+    #Nothing specific to the input file, so files extracted in the same way
+    #stay mergeable:
+    opts = _range_options(skip,limit,None if edit is None else edit.expression)
+    return 'mcpltool: extracted particles' + ( ' with ' + ' '.join(opts) if opts else '' )
+
+def _mcpltool_extract(infn, outfn, limit, skip, edit, preventcomment,
+                      dry_run, allow_overwrite = False):
+    from ._writer import _check_merge_output
+    _check_merge_output(outfn,[ infn ],allow_overwrite)
+    with MCPLFile(infn,raw_strings=True,skip=skip,limit=limit,edit=edit) as fi:
+        skip, limit = fi._skip, fi._limit
         fo = MCPLOutFile(outfn, allow_overwrite = allow_overwrite, _dry_run = dry_run)
         #(a failed extraction must not leave an output file behind)
         try:
             fo.transfer_metadata(fi)
-            n_in = fi.nparticles
+            n_in = fi._nparticles_raw
             if not preventcomment:
-                #Describe which particles were extracted (but nothing specific
-                #to the input file, to keep files extracted in the same way
-                #mergeable):
-                opts = _range_options(skip,limit,*( None if e is None else e.expression
-                                                    for e in ( pick, edit ) ))
-                fo.hdr_add_comment('mcpltool: extracted particles'
-                                   + ( ' with ' + ' '.join(opts)
-                                       if opts else '' ))
-            marking = _statsum_marking(fi,skip,limit,pick,edit,keepstatsum)
-            if marking == 'positions':
-                _warning("Marking stat:sum entries in output file as "
-                         "not available (-1) when filtering based on particle "
-                         "positions")
-            elif marking == 'weights':
-                _warning("Marking stat:sum entries in output file as "
-                         "not available (-1) when editing particle weights"
-                         " (use --keep-statsum to keep them)")
-            if marking is not None:
-                fo.hdr_scale_stat_sums(-1.0)
-            for b in _blocks_in_range(fi.particle_blocks,*_particle_range(n_in,skip,limit or None)):
-                fi._warn_if_nonfinite(b)
-                if pick is not None:
-                    b = b[pick(b)]
-                if edit is not None:
-                    fo.add_particles(b,**edit(b))
-                else:
-                    fo.add_particles(b)
+                fo.hdr_add_comment(_extraction_comment(skip,limit,edit))
+            scale, reason = fi._stat_sum_scale
+            if scale == -1.0:
+                _warning("Setting stat:sum entries in output file to -1"
+                         " (not available), as "
+                         + ( "-e filters on the positions of the particles in"
+                             " the file (fileidx)" if reason == 'fileidx'
+                             else "no particles are in the range of -s and -l" ))
+            elif scale is not None:
+                _info("Scaling stat:sum entries in output file by the fraction"
+                      f" of the particles in the range of -s and -l ({scale:.6g})")
+            if scale is not None:
+                fo.hdr_scale_stat_sums(scale)
+            for b in fi.particle_blocks:
+                fo.add_particles(b)
             n_added = fo.nparticles
             outname = _mcpltool_close(fo)
         except BaseException:
             fo._abort()
             raise
     _info(f"{'Would extract' if dry_run else 'Successfully extracted'}"
-          f" {n_added} / {n_in} particles from {filelist[0]} into {outname}")
+          f" {n_added} / {n_in} particles from {infn} into {outname}")

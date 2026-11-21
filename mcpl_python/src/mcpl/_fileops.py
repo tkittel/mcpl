@@ -265,7 +265,8 @@ def forcemerge_files(file_output, files, *, keep_userflags = False,
     """Merge particle contents of a list of files, even if they are not
     compatible, at the price of discarding most meta-data like comments and
     blobs (like mcpl_forcemerge_files in the C API). Userflags are discarded
-    unless keep_userflags is set. Returns the new file as an open MCPLOutFile
+    unless keep_userflags is set. Userdata is discarded unless all files have
+    the same userdata layout. Returns the new file as an open MCPLOutFile
     object, which must be closed with close(). The output file is named like
     by MCPLOutFile, and must not exist (unless allow_overwrite is True) or be
     one of the input files. With dry_run=True, everything is done except

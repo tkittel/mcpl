@@ -26,12 +26,18 @@ import os
 from ._blocks import (
     MCPLParticleBlock,
     _concat_blocks,
-    _EditedParticleBlock,
     _nonfinite_masks,
     _surely_finite,
     record_dtype,
 )
-from ._common import MCPLError, _basename, _output_bytearray_raw
+from ._common import (
+    MCPLError,
+    _as_limit,
+    _as_skip,
+    _basename,
+    _output_bytearray_raw,
+    _particle_range,
+)
 from ._messages import _warning
 from ._numpy import np
 
@@ -67,56 +73,47 @@ class MCPLFile:
         self._fileclose = lambda : None
 
     def __init__(self,filename,*,blocklength = 10000, raw_strings = False,
-                 pick = None, edit = None, skip = 0, limit = None,
+                 edit = None, skip = 0, limit = None,
                  _recover = True):
         """Open an MCPL file (.mcpl or .mcpl.gz). The other arguments must be
         given by name: blocklength is the number of particles read by each
         read_block(), and with raw_strings=True, the strings of the header are
         bytes (not decoded as UTF-8).
 
-        If pick (an expression or a ParticleFilter) is given, only the
-        picked particles are returned by read(), read_block(), and the
-        particles and particle_blocks properties, and if edit (an expression or
-        a ParticleEdit) is given, it is applied to the particles before they are
-        returned. For instance:
+        If edit (an edit expression or a ParticleEdit) is given, read(),
+        read_block(), and the particles and particle_blocks properties only
+        return the particles it keeps, with its changes. For instance:
 
-           f = MCPLFile("in.mcpl", pick="pdgcode == neutron", edit="z += 1m")
+           f = MCPLFile("in.mcpl", edit="pdgcode == neutron; z += 1m")
            for block in f.particle_blocks:
                ...
 
         With skip and limit, only the particles in a range of the file are
-        returned (and then picked and edited): without the first skip
-        particles of the file, and at most limit particles (all if limit is
-        None), like the -s and -l options of mcpltool:
+        used (before the edit): without the first skip particles of the file,
+        and at most limit particles (all if limit is None or 0):
 
-           f = MCPLFile("in.mcpl", skip=1000, limit=500, pick="ekin > 1MeV")
+           f = MCPLFile("in.mcpl", skip=1000, limit=500, edit="ekin > 1MeV")
 
-        The picked particles are returned in blocks of about blocklength
-        particles (small picks from several blocks in the file are
-        merged). The nparticles attribute is still the number of particles in
-        the file, and the fileidx of the particles their position in the
-        file. Picked particles (and those of a range) can not be skipped with
-        skip_forward(). Edited
-        particles can be passed to MCPLOutFile.add_particles like any other
-        particles, in which case their unmodified fields are transferred
-        exactly.
+        The particles kept are returned in blocks of about blocklength
+        particles, and the fileidx of the particles
+        is their position in the file. The nparticles property takes the range
+        and the edit into account (None for edits which can filter out
+        particles), and stat_sum_sliced gives the stat:sum
+        values for the particles read. Files opened with edit, skip, or limit
+        do not support skip_forward(). Edited particles can be passed to
+        MCPLOutFile.add_particles like any other particles, in which case
+        their unchanged fields are transferred exactly.
         """
         #(set first, so cleaning up after errors below always works):
         self._fileclose = lambda : None
         if int(blocklength) < 1:
             raise MCPLError('blocklength must be at least 1')
         #(only importing the expressions module when needed):
-        self._flt = self._edt = None
-        if pick is not None or edit is not None:
-            from ._expressions import _as_edit, _as_filter
-            self._flt = None if pick is None else _as_filter(pick)
-            self._edt = None if edit is None else _as_edit(edit)
-        for name, value in ( ('skip',skip), ('limit',limit) ):
-            if value is not None and ( not isinstance(value,(int,float,np.integer))
-                                       or isinstance(value,bool) or int(value) != value
-                                       or value < 0 ):
-                raise MCPLError(f'{name} must be a number of particles (not {value!r})')
-        self._skip, self._limit = int(skip or 0), None if limit is None else int(limit)
+        self._edt = None
+        if edit is not None:
+            from ._expressions import _as_edit
+            self._edt = _as_edit(edit)
+        self._skip, self._limit = _as_skip(skip), _as_limit(limit)
         self._fblocks, self._fpending = None, None
         #NaN or infinite values are not allowed, but files might have them, so
         #we warn when reading the first such particle (unless the check is
@@ -143,7 +140,7 @@ class MCPLFile:
         #load info from mcpl header:
         self._loadhdr()
         #Check if empty files are actually broken (like in mcpl.c):
-        if self.nparticles==0 and _recover:
+        if self._np==0 and _recover:
             if filename.endswith('.gz'):
                 #compressed - can only detect and raise error
                 try:
@@ -173,7 +170,7 @@ class MCPLFile:
                         ok, (key,val) = _parse_statsum_comment( c)
                         if not ok:
                             raise MCPLError('Unexpected problems decoding'
-                                            'stat:sum: comment second time')
+                                            ' stat:sum: comment second time')
                         if val != -1.0:
                             newc = encode_stat_sum( key, -1.0 ).encode('ascii')
                             if len(c) != len(newc):
@@ -196,7 +193,7 @@ class MCPLFile:
             #Uncompressed files with particles must have exactly the size
             #given by their header (like in mcpl.c):
             size = int(os.stat(filename).st_size)
-            expected = self.headersize + self.nparticles * self.particlesize
+            expected = self.headersize + self._np * self.particlesize
             if size < expected:
                 raise MCPLError('Input file is truncated (it has fewer'
                                 ' particles than given in its header)')
@@ -219,7 +216,7 @@ class MCPLFile:
         self._ipos = 0
         self._blocklength = int(blocklength)
         self._iblock = 0
-        self._nblocks = self.nparticles // self._blocklength + (1 if self.nparticles%self._blocklength else 0)
+        self._nblocks = self._np // self._blocklength + (1 if self._np%self._blocklength else 0)
         #reuse same block object for whole file (to reuse fixed columns and internal caches)
         self._currentblock = MCPLParticleBlock(self.opt_polarisation,self.opt_userflags,
                                                self.opt_universalweight,self.opt_universalpdgcode,self.version,
@@ -317,14 +314,8 @@ class MCPLFile:
         self._fileclose = lambda : None
 
     @property
-    def pick(self):
-        """ParticleFilter picking the particles when reading (None if not
-        given)"""
-        return self._flt
-
-    @property
     def edit(self):
-        """Edit (ParticleEdit) applied when reading (None if no edits)"""
+        """The ParticleEdit applied when reading (None if not given)"""
         return self._edt
 
     def read_block(self):
@@ -341,7 +332,7 @@ class MCPLFile:
                 self._fpending = None
                 return b if i == 0 else b[i:]
             if self._fblocks is None:
-                self._fblocks = self._picked_blocks()
+                self._fblocks = self._edited_blocks()
             return next(self._fblocks,None)
         cb = self._currentblock
         if cb.contains_ipos(self._ipos):
@@ -360,36 +351,31 @@ class MCPLFile:
 
     @property
     def _filtered(self):
-        return not ( self._flt is None and self._edt is None
-                     and not self._skip and self._limit is None )
+        return not ( self._edt is None and not self._skip and self._limit is None )
 
-    def _picked_blocks(self):
-        start, end = _particle_range(self.nparticles,self._skip,self._limit)
+    def _edited_blocks(self):
+        start, end = _particle_range(self._np,self._skip,self._limit)
         #(the blocks before the range are not read):
         first = start // self._blocklength
         if first and self._iblock == 0:
             self._iblock, self._ipos = first, first * self._blocklength
             self._fileseek(self.headersize+first*self._blocklength*self.particlesize)
         pending, npending = [], 0
-        def finish():
-            b = _concat_blocks(pending)
-            if self._edt is not None:
-                b = _EditedParticleBlock(b,self._edt(b))
-            return b
         raw = iter(self._read_raw_block,None) if start < end else ()
         for b in _blocks_in_range(raw,start,end):
             if self._nonfinite_mask is not None:
-                self._warn_nonfinite()
-            if self._flt is not None:
-                b = b[self._flt(b)]
+                #(of the particles in the range):
+                self._warn_if_nonfinite(b)
+            if self._edt is not None:
+                b = self._edt(b)
             if len(b):
                 pending.append(b)
                 npending += len(b)
             if npending >= self._blocklength:
-                yield finish()
+                yield _concat_blocks(pending)
                 pending, npending = [], 0
         if pending:
-            yield finish()
+            yield _concat_blocks(pending)
 
     def _read_raw_block(self):
         if self._iblock>=self._nblocks:
@@ -397,7 +383,7 @@ class MCPLFile:
         #read next block:
         to_read = self._blocklength
         if self._iblock+1==self._nblocks and self._np%self._blocklength:
-            to_read = self.nparticles%self._blocklength#last block is shorter
+            to_read = self._np%self._blocklength#last block is shorter
         x = self._fileread(dtype=self._pdt,count=to_read)
         if len(x)!=to_read:
             raise MCPLError(f'can not read the particles of "{_basename(self._filename)}"'
@@ -417,11 +403,14 @@ class MCPLFile:
             return
         masks = _nonfinite_masks(block,self.opt_polarisation)
         if masks:
-            self._warned_nonfinite = True
-            i = min( int(np.argmax(m)) for m in masks.values() )
-            _warning('File contains particles with NaN or infinite values (first'
-                     f' one found at index {block.fileidx[i]}).'
-                     ' They can not be added to other MCPL files.')
+            self._nonfinite_warning(block.fileidx[min( int(np.argmax(m)) for m in masks.values() )])
+
+    def _nonfinite_warning(self, fileidx):
+        self._nonfinite_mask = None
+        self._warned_nonfinite = True
+        _warning('File contains particles with NaN or infinite values (first'
+                 f' one found at index {fileidx}).'
+                 ' They can not be added to other MCPL files.')
 
     def _warn_nonfinite(self, local_idx = None, first = 0):
         m = self._nonfinite_mask
@@ -432,11 +421,7 @@ class MCPLFile:
                 return
             local_idx = first + int(np.argmax(m[first:]))
         i = int(np.argmax(m)) if local_idx is None else local_idx
-        self._nonfinite_mask = None
-        self._warned_nonfinite = True
-        _warning('File contains particles with NaN or infinite values (first'
-                 f' one found at index {self._currentblock.file_offset + i}).'
-                 ' They can not be added to other MCPL files.')
+        self._nonfinite_warning(self._currentblock.file_offset + i)
 
     def read(self):
         """Read the next particle (None at the end of the file), with its fields as
@@ -478,7 +463,7 @@ class MCPLFile:
         particle at the new position, otherwise True)"""
         if self._filtered:
             raise MCPLError('skip_forward can not be used with files opened'
-                            ' with pick, edit, skip, or limit')
+                            ' with edit, skip, or limit')
         inew = self._ipos + int(n)
         if inew <= self._ipos:
             if inew == self._ipos:
@@ -489,7 +474,7 @@ class MCPLFile:
             self._ipos = inew
             return True
         if inew >= self._np:
-            self._ipos = self.nparticles
+            self._ipos = self._np
             self._iblock = self._nblocks
             return False#EOF
         #skip to a given block:
@@ -550,8 +535,16 @@ class MCPLFile:
         return self._hdr['version']
     @property
     def nparticles(self):
-        """Number of particles in file"""
-        return self._hdr['nparticles']
+        """Number of particles in the file, or in its range when opened with
+        skip or limit. None when opened with an edit which can filter out
+        particles (see ParticleEdit.has_filters)."""
+        if self._edt is not None and self._edt.has_filters:
+            return None
+        first, end = _particle_range(self._np,self._skip,self._limit)
+        return end - first
+    @property
+    def _nparticles_raw(self):
+        return self._np
     @property
     def particlesize(self):
         """Uncompressed per-particle storage size in file [bytes]"""
@@ -616,7 +609,8 @@ class MCPLFile:
     @property
     def stat_sum(self):
         """The stat:sum entries of the file header, as a dictionary of keys and
-        values. Values of -1 in the file (not available) are None here.
+        values. Values of -1 in the file (not available) are None here (see
+        also stat_sum_sliced).
         """
         h = self._hdr
         d = h.get('stat_sum')
@@ -630,6 +624,28 @@ class MCPLFile:
         )
         h['stat_sum'] = d
         return d
+
+    @property
+    def _stat_sum_scale(self):
+        from ._statsum import _statsum_scale
+        return _statsum_scale(self.stat_sum,self._np,self._skip,self._limit,self._edt)
+
+    @property
+    def stat_sum_sliced(self):
+        """The stat:sum values which a file with the particles read would get
+        from mcpltool --extract. When the file was opened with the skip or
+        limit parameters, the values are scaled by the fraction of the
+        particles of the file in the range of skip and limit. All values are None when no
+        particles are in the range, and when the file was opened with an edit
+        which filters on fileidx (the fraction is then only known after
+        reading the particles)."""
+        d = self.stat_sum
+        scale, _ = self._stat_sum_scale
+        if scale is None:
+            return d
+        from types import MappingProxyType
+        return MappingProxyType({ k : ( None if v is None or scale == -1.0 else v * scale )
+                                  for k, v in d.items() })
 
     def _loadhdr(self):
         self._hdr={}
@@ -870,23 +886,27 @@ class MCPLFile:
         print(f"    Storage            : {h['particlesize']} bytes/particle")
         print()
 
-    def dump_particles(self,limit=10,skip=0,pick=None,_view=None):
+    def dump_particles(self,limit=10,skip=0):
         """Print particles (like mcpltool): at most limit particles (all with
         limit=0), after skipping the first skip particles (after any skip,
-        limit, and pick given when opening the file). If pick is given (an
-        expression or a ParticleFilter), only the picked particles are shown,
-        and limit and skip apply to those."""
+        limit, and edit given when opening the file)."""
+        limit, skip = _as_limit(limit), _as_skip(skip)
 
         #1) update position
         self.rewind()
-        if _view is not None:
-            #(the particles of a _FileView of this file, for mcpltool):
-            particles = _picked_particles(_view,pick,skip)
-        elif pick is None and not self._filtered:
+        if not self._filtered:
             self.skip_forward(skip)
-            particles = iter(self.read,None)
         else:
-            particles = _picked_particles(self,pick,skip)
+            #(skipping whole blocks, and the rest in the next one, see read):
+            while skip:
+                b = self.read_block()
+                if b is None:
+                    break
+                if len(b) > skip:
+                    self._fpending, skip = ( b, skip ), 0
+                else:
+                    skip -= len(b)
+        particles = iter(self.read,None)
 
         #2) print column titles:
         opt_pol,opt_uf,opt_uw = self.opt_polarisation,self.opt_userflags,self.opt_universalweight
@@ -905,7 +925,7 @@ class MCPLFile:
         #3) loop and print
         fmt1 = "%5i %11i %11.5g %11.5g %11.5g %11.5g %11.5g %11.5g %11.5g %11.5g"
         fmt2 = " %11.5g %11.5g %11.5g"
-        for i in range(limit if limit!=0 else self.nparticles):
+        for i in range(self._np if limit is None else limit):
             p = next(particles,None)
             if p is None:
                 break
@@ -923,14 +943,12 @@ class MCPLFile:
                 s += '  ' + raw[:16].hex() + ( '...' if udsize > 16 else '' )
             print(s)
 
-    def to_scipp(self, *, skip = 0, limit = None, pick = None, coords = None,
+    def to_scipp(self, *, skip = 0, limit = None, coords = None,
                  vectors = False, variances = True, dim = 'particle'):
         """Particles of the file as a scipp DataArray. The particles are read
-        from the start of the file (after any skip, limit, pick, and edit given
-        when opening the file), skipping the first skip of them, and picking
-        only those matching pick if given (an expression or a
-        ParticleFilter, in which case skip applies to the picked
-        particles). At most limit particles are converted: by default at most
+        from the start of the file (after any skip, limit, and edit given
+        when opening the file), skipping the first skip of them. At most
+        limit particles are converted: by default at most
         100 million, with a warning if particles are left out, and limit=0
         converts all of them. See also scipp_blocks, which converts the
         particles block by block.
@@ -947,7 +965,7 @@ class MCPLFile:
         3-vectors named position, direction, and polarisation.
 
         Extra coordinates can be calculated with expressions (see
-        ParticleFilter), given as a dictionary of names and expressions. The
+        ParticleValue), given as a dictionary of names and expressions. The
         units of the values follow from the expressions (in combinations of
         cm, MeV, ms, and K, which scipp can convert), for instance:
 
@@ -957,53 +975,34 @@ class MCPLFile:
            da.hist( wavelength = 100 ).plot()
 
         This requires the scipp package (pip install "mcpl-python[scipp]")."""
-        flt, fcts = self._scipp_args(pick,coords)
         from ._scipp import file_to_scipp
-        return file_to_scipp( self, skip = skip, limit = limit, flt = flt,
-                              coord_functions = fcts, vectors = vectors,
+        return file_to_scipp( self, skip = skip, limit = limit,
+                              coord_functions = _coord_functions(coords), vectors = vectors,
                               variances = variances, dim = dim )
 
-    def scipp_blocks(self, *, pick = None, coords = None, vectors = False,
+    def scipp_blocks(self, *, coords = None, vectors = False,
                      variances = True, dim = 'particle'):
         """Iterate over the particles of the file as scipp DataArrays, one for
         each block of particles (see the particle_blocks property), with the
         same contents and parameters as for to_scipp. For instance:
 
-           for da in f.scipp_blocks( pick = 'pdgcode == neutron' ):
-               print( da.sum().value )
+           with MCPLFile( 'f.mcpl', edit = 'pdgcode == neutron' ) as f:
+               for da in f.scipp_blocks():
+                   print( da.sum().value )
 
         This requires the scipp package (pip install "mcpl-python[scipp]")."""
-        flt, fcts = self._scipp_args(pick,coords)
         from ._scipp import file_scipp_blocks
-        return file_scipp_blocks( self, flt = flt, coord_functions = fcts,
+        return file_scipp_blocks( self, coord_functions = _coord_functions(coords),
                                   vectors = vectors, variances = variances,
                                   dim = dim )
 
-    def _scipp_args(self, pick, coords):
-        flt, fcts = None, None
-        if pick is not None or coords is not None:
-            from ._expressions import _as_filter, _quantity_functions
-            flt = _as_filter(pick) if pick is not None else None
-            fcts = _quantity_functions(coords) if coords is not None else None
-        return flt, fcts
-
-def _picked_particles(mcplfile,pick,skip=0):
-    flt = None
-    if pick is not None:
-        from ._expressions import _as_filter
-        flt = _as_filter(pick)
-    for b in mcplfile.particle_blocks:
-        for i in ( np.flatnonzero(flt(b)) if flt is not None else range(len(b)) ):
-            if skip > 0:
-                skip -= 1
-                continue
-            yield b[int(i)]
+def _coord_functions(coords):
+    if coords is None:
+        return None
+    from ._expressions import _quantity_functions
+    return _quantity_functions(coords)
 
 
-
-def _particle_range( n, skip, limit ):
-    first = min( skip or 0, n )
-    return first, n if limit is None else min( n, first + limit )
 
 def _blocks_in_range( blocks, first, end ):
     for b in blocks:
@@ -1014,45 +1013,19 @@ def _blocks_in_range( blocks, first, end ):
             break
         yield b[max(0,first-off):min(len(b),end-off)]
 
-class _FileView:
-    def __init__(self, mcplfile, skip = 0, limit = None, pick = None,
-                 edit = None):
-        self._f = mcplfile
-        self._skip, self._end = _particle_range(mcplfile.nparticles,skip,limit or None)
-        self.pick, self.edit = pick, edit
-        self._n = None if pick is not None else self._end - self._skip
-    def __getattr__(self, name):
-        return getattr(self._f, name)
-    def __enter__(self):
-        return self
-    def __exit__(self, ttype, value, traceback):
-        self._f.__exit__(ttype,value,traceback)
-    @property
-    def nparticles(self):
-        if self._n is None:
-            self._n = sum( len(b) for b in self.particle_blocks )
-        return self._n
-    @property
-    def particle_blocks(self):
-        for b in _blocks_in_range(self._f.particle_blocks,self._skip,self._end):
-            if self.pick is not None:
-                b = b[self.pick(b)]
-            if self.edit is not None:
-                b = _EditedParticleBlock(b,self.edit(b))
-            yield b
-
-def dump_file(filename,header=True,particles=True,limit=10,skip=0,pick=None,**kwargs):
+def dump_file(filename,header=True,particles=True,limit=10,skip=0,**kwargs):
     """Print the header and the particles of a file (like mcpltool, and
-    mcpl_dump in the C API). If pick is
-    given (an expression or a ParticleFilter), only the picked particles are
-    shown."""
+    mcpl_dump in the C API). The other arguments (e.g. edit) are passed to
+    MCPLFile."""
     with MCPLFile(filename,**kwargs) as f:
-        print(f"Opened MCPL file {os.path.basename(filename)}:")
-        if header:
-            f.dump_hdr()
-        if particles:
-            if pick is not None:
-                from ._expressions import _as_filter
-                print(f"Showing particles picked with: {_as_filter(pick).expression}")
-                print()
-            f.dump_particles(limit=limit,skip=skip,pick=pick)
+        _dump(f,header,particles,limit,skip)
+
+def _dump(f,header,particles,limit,skip=0):
+    print(f"Opened MCPL file {os.path.basename(f._filename)}:")
+    if header:
+        f.dump_hdr()
+    if particles:
+        if f.edit is not None:
+            print(f"Showing particles edited with: {f.edit.expression}")
+            print()
+        f.dump_particles(limit=limit,skip=skip)

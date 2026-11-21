@@ -11,23 +11,17 @@ mcpltool --merge out a1.mcpl: exit code 0
 mcpltool --merge --inplace a1.mcpl a2.mcpl a3.mcpl.gz: exit code 0
    file a1.mcpl: md5 195796b1da00eb13d669d0e538efb640
 mcpltool -m --inplace a3.mcpl.gz a1.mcpl: exit code 1
-   | MCPL ERROR: direct modification of gzipped files is not supported.
+   | python -m mcpl: direct modification of gzipped files is not supported.
 mcpltool --merge out.mcpl a1.mcpl b_dp.mcpl: exit code 1
-   | ERROR: Requested files are incompatible for merge as they have different header info (source name: "MySim" vs "Other").
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The files can not be merged: source name: "MySim" vs "Other"
 mcpltool --merge out.mcpl a1.mcpl: exit code 0
    file out.mcpl: md5 3e4d8851e2f2febf37d76ff079c9be7f
 mcpltool --merge a2.mcpl a1.mcpl a1.mcpl: exit code 1
-   | ERROR: The output file "a2.mcpl" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a2.mcpl" already exists
 mcpltool --merge out.gz a1.mcpl a2.mcpl: exit code 1
-   | ERROR: Output file names ending with .gz must end with .mcpl.gz (not "out.gz").
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: Output file names ending with .gz must end with .mcpl.gz (not "out.gz")
 mcpltool --merge out.mcpl a1.mcpl a1.mcpl: exit code 1
-   | MCPL ERROR: Merging file with itself
+   | python -m mcpl: Merging file with itself
 mcpltool --forcemerge out.mcpl a1.mcpl b_dp.mcpl b_pol.mcpl: exit code 0
    | MCPL force-merge: Files have different FP precision (single and double), using double
    | MCPL force-merge: Files have different polarisation info (no and yes), enabling it
@@ -51,45 +45,44 @@ mcpltool --forcemerge --keepuserflags out.mcpl.gz b_dp.mcpl b_pol.mcpl: exit cod
 mcpltool --forcemerge out.mcpl a1.mcpl a2.mcpl: exit code 0
    | MCPL forcemerge_files called with 2 files that are compatible for a standard merge => falling back to standard merge_files function
    file out.mcpl: md5 31d44c968f012abac360c7180fdd245a
-mcpltool --forcemerge out.mcpl: exit code 1
-   | ERROR: Too few arguments for --forcemerge.
-   | 
-   | Run with -h or --help for usage information
+mcpltool --forcemerge out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: too few arguments for --forcemerge
 mcpltool --extract a1.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
    file out.mcpl: md5 a30df74e6146d6c2562192cd08e91fdf
-mcpltool -e a1.mcpl out.mcpl.gz: exit code 0
+mcpltool -x a1.mcpl out.mcpl.gz: exit code 0
    | MCPL: Compressing file out.mcpl
    | MCPL: Compressed file into out.mcpl.gz
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl.gz
    file out.mcpl.gz: md5 a30df74e6146d6c2562192cd08e91fdf
 mcpltool --extract -l5 a1.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.166667)
    | MCPL: Successfully extracted 5 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 a3f13257ca49dd0447ed20b26d767713
+   file out.mcpl: md5 e7e74a315ed73f67ff230cb0e8626fc3
 mcpltool --extract -s25 a1.mcpl out: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.166667)
    | MCPL: Successfully extracted 5 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 ef5d67212d36a3f34ab79c811a187ac4
+   file out.mcpl: md5 08a118aebca06b41dc8bbeccd37c9946
 mcpltool --extract -l3 -s4 a3.mcpl.gz out.mcpl: exit code 0
    | MCPL: Successfully extracted 1 / 5 particles from a3.mcpl.gz into out.mcpl
    file out.mcpl: md5 f21a0f434d44bb93e6c78eb122ab2f02
 mcpltool --extract -l100 -s0 a1.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
    file out.mcpl: md5 0b950a1d28a8ab8016c59bae3b6537ed
-mcpltool --extract -p pdgcode == 22 a1.mcpl out.mcpl: exit code 0
+mcpltool --extract -e pdgcode == 22 a1.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 182304f1bd2122e081db063e23bf67e9
-mcpltool -e -p pdgcode == -11 b_dp.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 4aa9890f542e56893728441cc6ca20b2
+mcpltool -x -e pdgcode == -11 b_dp.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 0 / 12 particles from b_dp.mcpl into out.mcpl
-   file out.mcpl: md5 96e2ecad40c10c8562675405b60e1829
-mcpltool -e -p pdgcode == 11 -l10 -s3 a1.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   file out.mcpl: md5 4f61bc786ff1d347f21c538c7622340e
+mcpltool -x -e pdgcode == 11 -l10 -s3 a1.mcpl out.mcpl: exit code 0
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.333333)
    | MCPL: Successfully extracted 3 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 fead3d1f205834035c479e0cff476517
-mcpltool --extract -p pdgcode == 2112 c_nostat.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 009ed72b892db2b4332633dd367a4716
+mcpltool --extract -e pdgcode == 2112 c_nostat.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 3 / 9 particles from c_nostat.mcpl into out.mcpl
-   file out.mcpl: md5 7a5fda1424457c49190e588c2e95ebbe
+   file out.mcpl: md5 053c594d1ab5aead4cddf10c5b149ff6
 mcpltool --extract -s5 c_nostat.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 4 / 9 particles from c_nostat.mcpl into out.mcpl
    file out.mcpl: md5 b6b1953247e891d4c5eed886fc1de52a
@@ -101,77 +94,64 @@ mcpltool --extract ref1.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 5 / 5 particles from ref1.mcpl into out.mcpl
    file out.mcpl: md5 1301a64c76e8711c596137067cf6c21f
 mcpltool --extract a1.mcpl a2.mcpl: exit code 1
-   | ERROR: The output file "a2.mcpl" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a2.mcpl" already exists
 mcpltool --extract a1.mcpl out.gz: exit code 1
-   | ERROR: Output file names ending with .gz must end with .mcpl.gz (not "out.gz").
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract a1.mcpl: exit code 1
-   | ERROR: Must specify both input and output files with --extract.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract a1.mcpl x.mcpl y.mcpl: exit code 1
-   | ERROR: Too many arguments.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract --no-comment -p pdgcode == 22 -l5 a1.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   | python -m mcpl: Output file names ending with .gz must end with .mcpl.gz (not "out.gz")
+mcpltool --extract a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: must specify both input and output files with -x
+mcpltool --extract a1.mcpl x.mcpl y.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: too many arguments
+mcpltool --extract --no-comment -e pdgcode == 22 -l5 a1.mcpl out.mcpl: exit code 0
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.166667)
    | MCPL: Successfully extracted 2 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 d555ef4fcb424a10df21147296627a98
-mcpltool --extract -p pdgcode == 11 -l3 -s4 a1.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   file out.mcpl: md5 496ea92c81ef6038696fa58038019d85
+mcpltool --extract -e pdgcode == 11 -l3 -s4 a1.mcpl out.mcpl: exit code 0
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.1)
    | MCPL: Successfully extracted 1 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 fe0d1b6c369474c670c7aa42d4747d81
-mcpltool --no-comment a1.mcpl: exit code 1
-   | ERROR: --no-comment can only be used with -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract -p pdgcode == gamma a1.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 0fbb7658c1a68e594928532c22d53227
+mcpltool --no-comment a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: --no-comment can only be used with -x
+mcpltool --extract -e pdgcode == gamma a1.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 5e60df9321660cb23300569ef5e93b8e
-mcpltool --extract -p pdgcode == photon -l10 a1.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   file out.mcpl: md5 4aa9890f542e56893728441cc6ca20b2
+mcpltool --extract -e pdgcode == photon -l10 a1.mcpl out.mcpl: exit code 0
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.333333)
    | MCPL: Successfully extracted 3 / 30 particles from a1.mcpl into out.mcpl
-   file out.mcpl: md5 76235c54f0c516a51f445d79e655f81a
-mcpltool --extract -p pdgcode == antielectron b_dp.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 5d1b4014796421edd6ad4d32a3878be3
+mcpltool --extract -e pdgcode == antielectron b_dp.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 0 / 12 particles from b_dp.mcpl into out.mcpl
-   file out.mcpl: md5 24b9b617422cb4b9f07f866abaa7c387
-mcpltool --extract -p pdgcode == neutron c_nostat.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 4f61bc786ff1d347f21c538c7622340e
+mcpltool --extract -e pdgcode == neutron c_nostat.mcpl out.mcpl: exit code 0
    | MCPL: Successfully extracted 3 / 9 particles from c_nostat.mcpl into out.mcpl
-   file out.mcpl: md5 d5dd46058a1fdfbf28aac41047928bff
-mcpltool --inplace a1.mcpl a2.mcpl: exit code 1
-   | ERROR: --inplace can only be used with -m.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --keepuserflags a1.mcpl: exit code 1
-   | ERROR: --keepuserflags can only be used with --forcemerge.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --merge --forcemerge out.mcpl a1.mcpl a2.mcpl: exit code 1
-   | ERROR: -m and --forcemerge can not be used together.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --merge --extract a1.mcpl out.mcpl: exit code 1
-   | ERROR: -e and -m can not be used together.
-   | 
-   | Run with -h or --help for usage information
-mcpltool -j --extract a1.mcpl out.mcpl: exit code 1
-   | ERROR: -j can only be used when showing particles.
-   | 
-   | Run with -h or --help for usage information
+   file out.mcpl: md5 053c594d1ab5aead4cddf10c5b149ff6
+mcpltool --inplace a1.mcpl a2.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: --inplace can only be used with -m
+mcpltool --keepuserflags a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: --keepuserflags can only be used with --forcemerge
+mcpltool --merge --forcemerge out.mcpl a1.mcpl a2.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -m and --forcemerge can not be used together
+mcpltool --merge --extract a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -x and -m can not be used together
+mcpltool -j --extract a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -j can only be used when showing particles
 mcpltool --repair crash.mcpl: exit code 0
    | MCPL: Successfully repaired file with 4 particles.
    file crash.mcpl: md5 75c80085dcb85c8b7ee2ed280b2b8647
 mcpltool --repair a1.mcpl: exit code 1
-   | MCPL ERROR: File does not appear to be broken.
+   | python -m mcpl: File does not appear to be broken.
 mcpltool --repair a3.mcpl.gz: exit code 1
-   | MCPL ERROR: File must be gunzipped before it can be checked and possibly repaired.
-mcpltool -r a1.mcpl a2.mcpl: exit code 1
-   | ERROR: Too many arguments.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: File must be gunzipped before it can be checked and possibly repaired.
+mcpltool -r a1.mcpl a2.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: too many arguments
 mcpltool -l3 a1.mcpl: exit code 0
    | Opened MCPL file a1.mcpl:
    | 
@@ -257,6 +237,7 @@ mcpltool --nohead -l2 a1.mcpl: exit code 0
    |     0        2112       0.001           0          -0           0        -0.8           0         0.6           0           1
    |     1          22       0.002         1.5          -2         0.1         0.6           0         0.8        0.01         1.5
 mcpltool -bnosuchkey a1.mcpl: exit code 1
+   | python -m mcpl: a1.mcpl: no blob with the key "nosuchkey"
 mcpltool nan.mcpl: exit code 0
    | Opened MCPL file nan.mcpl:
    | 
@@ -295,13 +276,13 @@ mcpltool nan.mcpl: exit code 0
    |     8          11       0.009          12         -16         0.8        -0.8           0         0.6        0.08           5
    |     9        2112        0.01        13.5         -18         0.9         0.6           0         0.8        0.09         5.5
 mcpltool nosuchfile.mcpl: exit code 1
-   | MCPL ERROR: can not open "nosuchfile.mcpl"
+   | python -m mcpl: "nosuchfile.mcpl" does not exist
 mcpltool ..: exit code 1
-   | MCPL ERROR: ".." is a directory
-mcpltool -e .. out.mcpl: exit code 1
-   | MCPL ERROR: ".." is a directory
+   | python -m mcpl: ".." is a directory
+mcpltool -x .. out.mcpl: exit code 1
+   | python -m mcpl: ".." is a directory
 mcpltool -l3 ..: exit code 1
-   | MCPL ERROR: ".." is a directory
+   | python -m mcpl: ".." is a directory
 mcpltool -n -l0 nan.mcpl: exit code 0
    | Opened MCPL file nan.mcpl:
    | index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]      weight
@@ -363,9 +344,9 @@ mcpltool -s10 -l5 nan.mcpl: exit code 0
    |     Storage            : 36 bytes/particle
    | 
    | index     pdgcode   ekin[MeV]       x[cm]       y[cm]       z[cm]          ux          uy          uz    time[ms]      weight
+   | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 12). They can not be added to other MCPL files.
    |    10          22       0.011          15         -20           1        -0.8           0         0.6         0.1           6
    |    11          11       0.012        16.5         -22         1.1         0.6           0         0.8        0.11         6.5
-   | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 12). They can not be added to other MCPL files.
    |    12        2112       0.013         nan         -24         1.2        -0.8           0         0.6        0.12           7
    |    13          22       0.014        19.5         -26         1.3         0.6           0         0.8        0.13         7.5
    |    14          11       0.015          21         -28         1.4        -0.8           0         0.6        0.14           8
@@ -468,18 +449,18 @@ mcpltool -j nan.mcpl: exit code 0
    | 
 mcpltool --extract nan.mcpl out.mcpl: exit code 1
    | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 12). They can not be added to other MCPL files.
-   | MCPL ERROR: add_particles asked to transfer particle with NaN or infinite position
+   | python -m mcpl: add_particles asked to transfer particle with NaN or infinite position
 mcpltool --extract -l12 nan.mcpl out.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.4)
    | MCPL: Successfully extracted 12 / 30 particles from nan.mcpl into out.mcpl
-   file out.mcpl: md5 13324e7af40121c4368888326f045b8a
-mcpltool --extract -p pdgcode == 22 nan.mcpl out.mcpl: exit code 0
+   file out.mcpl: md5 26a821051551c235b9deeabedc1dddd4
+mcpltool --extract -e pdgcode == 22 nan.mcpl out.mcpl: exit code 0
    | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 12). They can not be added to other MCPL files.
    | MCPL: Successfully extracted 10 / 30 particles from nan.mcpl into out.mcpl
-   file out.mcpl: md5 182304f1bd2122e081db063e23bf67e9
-mcpltool --extract -p pdgcode == 2112 inf.mcpl out.mcpl: exit code 1
+   file out.mcpl: md5 4aa9890f542e56893728441cc6ca20b2
+mcpltool --extract -e pdgcode == 2112 inf.mcpl out.mcpl: exit code 1
    | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 3). They can not be added to other MCPL files.
-   | MCPL ERROR: add_particles asked to transfer particle with NaN or infinite kinetic energy
+   | python -m mcpl: add_particles asked to transfer particle with NaN or infinite kinetic energy
 mcpltool --merge out.mcpl a1.mcpl nan.mcpl inf.mcpl: exit code 0
    file out.mcpl: md5 3046b208cd954d4bf09ca1989ea91bcc
 mcpltool --merge --inplace a2.mcpl nan.mcpl: exit code 0
@@ -491,39 +472,29 @@ mcpltool --forcemerge out.mcpl b_dp.mcpl nan.mcpl: exit code 1
    | MCPL force-merge: Transferring 12 particles from file b_dp.mcpl
    | MCPL force-merge: Transferring 30 particles from file nan.mcpl
    | MCPL WARNING: File contains particles with NaN or infinite values (first one found at index 12). They can not be added to other MCPL files.
-   | MCPL ERROR: add_particles asked to transfer particle with NaN or infinite position
+   | python -m mcpl: add_particles asked to transfer particle with NaN or infinite position
 mcpltool --repair nan.mcpl: exit code 1
-   | MCPL ERROR: File does not appear to be broken.
+   | python -m mcpl: File does not appear to be broken.
 mcpltool --merge b_dp.mcpl a1.mcpl a2.mcpl: exit code 1
-   | ERROR: The output file "b_dp.mcpl" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "b_dp.mcpl" already exists
 mcpltool --merge --allow-overwrite b_dp.mcpl a1.mcpl a2.mcpl: exit code 0
    file b_dp.mcpl: md5 31d44c968f012abac360c7180fdd245a
 mcpltool -m a3.mcpl.gz a1.mcpl: exit code 1
-   | ERROR: The output file "a3.mcpl.gz" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a3.mcpl.gz" already exists
 mcpltool -m --allow-overwrite a3.mcpl.gz a1.mcpl: exit code 0
    | MCPL: Compressing file a3.mcpl
    | MCPL: Compressed file into a3.mcpl.gz
    file a3.mcpl.gz: md5 3e4d8851e2f2febf37d76ff079c9be7f
 mcpltool -m b_pol.mcpl.gz a1.mcpl: exit code 1
-   | ERROR: The output file "b_pol.mcpl.gz" can not be written, since "b_pol.mcpl" (which it is compressed from) already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "b_pol.mcpl.gz" can not be written, since "b_pol.mcpl" (which it is compressed from) already exists
 mcpltool -m --allow-overwrite b_pol.mcpl.gz a1.mcpl: exit code 0
    | MCPL: Compressing file b_pol.mcpl
    | MCPL: Compressed file into b_pol.mcpl.gz
    file b_pol.mcpl.gz: md5 3e4d8851e2f2febf37d76ff079c9be7f
 mcpltool -m --allow-overwrite a2.mcpl a1.mcpl a2.mcpl: exit code 1
-   | ERROR: The output file "a2.mcpl" is also one of the input files.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a2.mcpl" is also one of the input files
 mcpltool --forcemerge b_dp.mcpl a1.mcpl b_pol.mcpl: exit code 1
-   | ERROR: The output file "b_dp.mcpl" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "b_dp.mcpl" already exists
 mcpltool --forcemerge --allow-overwrite b_dp.mcpl a1.mcpl b_pol.mcpl: exit code 0
    | MCPL force-merge: Files have different polarisation info (no and yes), enabling it
    | MCPL force-merge: Discarding comments and blobs of the input files
@@ -532,178 +503,143 @@ mcpltool --forcemerge --allow-overwrite b_dp.mcpl a1.mcpl b_pol.mcpl: exit code 
    | MCPL force-merge: Transferred a total of 37 particles to new file b_dp.mcpl
    file b_dp.mcpl: md5 ab8c05a8d233c01a98867851f00433e8
 mcpltool --extract --allow-overwrite -l3 a1.mcpl a2.mcpl: exit code 0
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.1)
    | MCPL: Successfully extracted 3 / 30 particles from a1.mcpl into a2.mcpl
-   file a2.mcpl: md5 d29993a52d26b1e09a914b5fe88fafcd
+   file a2.mcpl: md5 f1fb41c2a3c38a87ff965b53f95225a4
 mcpltool --extract --allow-overwrite a1.mcpl a1.mcpl: exit code 1
-   | ERROR: The output file "a1.mcpl" is also one of the input files.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a1.mcpl" is also one of the input files
 mcpltool --text a1.mcpl a2.mcpl: exit code 1
-   | ERROR: The output file "a2.mcpl" already exists.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a2.mcpl" already exists
 mcpltool --text --allow-overwrite a1.mcpl a2.mcpl: exit code 0
    file a2.mcpl: md5 e62e70028f25917c9a1d16d8279bdd0f
 mcpltool --text --allow-overwrite a1.mcpl a1.mcpl: exit code 1
-   | ERROR: The output file "a1.mcpl" is also one of the input files.
-   | 
-   | Run with -h or --help for usage information
+   | python -m mcpl: The output file "a1.mcpl" is also one of the input files
 mcpltool --allow --merge b_dp.mcpl a1.mcpl: exit code 0
    file b_dp.mcpl: md5 3e4d8851e2f2febf37d76ff079c9be7f
-mcpltool --allow-overwrite a1.mcpl: exit code 1
-   | ERROR: --allow-overwrite can only be used with --merge, --forcemerge, --extract, --text, or -o.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --merge --inplace --allow-overwrite a1.mcpl a2.mcpl: exit code 1
-   | ERROR: --allow-overwrite can only be used with --merge, --forcemerge, --extract, --text, or -o.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract a1.mcpl out.mcpl --pick pdgcode == neutron: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --allow-overwrite a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: --allow-overwrite can only be used with -m (not with --inplace), --forcemerge, -x, --text, -o, or --create-examples
+mcpltool --merge --inplace --allow-overwrite a1.mcpl a2.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: --allow-overwrite can only be used with -m (not with --inplace), --forcemerge, -x, --text, -o, or --create-examples
+mcpltool --extract a1.mcpl out.mcpl --edit=pdgcode == neutron: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick ekin > 5keV and ekin <= 20keV and x <= 2cm + abs(y): MCPL: Successfully extracted 15 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=ekin > 5keV and ekin <= 20keV and x <= 2cm + abs(y): MCPL: Successfully extracted 15 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick not (pdgcode == gamma) or uz > 0.7: MCPL: Successfully extracted 25 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=not (pdgcode == gamma) or uz > 0.7: MCPL: Successfully extracted 25 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick (userflags & 1) == 1 and z < 1.5mm: MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=(userflags & 1) == 1 and z < 1.5mm: MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
 mcpltool --extract a1.mcpl out.mcpl --edit=x = -y; y = x; z += 1cm: MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
 mcpltool --extract a1.mcpl out.mcpl --edit=tmp = x; x = y; y = tmp; swap(ux,uy); rotate_x(30deg): MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --edit=weight *= 0.5; time = time + 1us: MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when editing particle weights (use --keep-statsum to keep them)
-MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=weight *= 0.5; time = time + 1us: MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick pdgcode == 2112 --edit=wavelength = 1.8Aa: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=pdgcode == 2112; wavelength = 1.8Aa: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick pdgcode == gamma --edit=wavelength = wavelength*2: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=pdgcode == gamma; wavelength = wavelength*2: MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick pdgcode != 11 --edit=ux = -ux; uz = -uz; pdgcode = 2112: MCPL: Successfully extracted 20 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=pdgcode != 11; ux = -ux; uz = -uz; pdgcode = 2112: MCPL: Successfully extracted 20 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-mcpltool --extract a1.mcpl out.mcpl --pick x > 10m: MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract a1.mcpl out.mcpl --edit=rotate_y(90deg); x > 0cm; weight *= 2: MCPL: Successfully extracted 29 / 30 particles from a1.mcpl into out.mcpl
    same as with the Python API: True
-Results of selection and edit as expected: True
-mcpltool --extract a1.mcpl out.mcpl --pick ekin=1MeV: exit code 1
-   | ERROR: Syntax error in expression "ekin=1MeV", after "ekin": unexpected "=" (use == for comparisons)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract a1.mcpl out.mcpl --pick foo>1: exit code 1
-   | ERROR: Unknown name "foo" in expression "foo>1" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract a1.mcpl out.mcpl --pick x>1: exit code 1
-   | ERROR: Incompatible units in comparison: length and value without units (add units, e.g. 2cm) in expression "x>1"
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract a1.mcpl out.mcpl --edit x==1cm: exit code 1
-   | ERROR: Expected assignments like "x = 2*y" (or swap(..) or rotations like rotate_z(..)) in "x==1cm"
-   | 
-   | Run with "-E help" for how to edit particles with expressions
-mcpltool --extract a1.mcpl out.mcpl --edit x=2*ux: exit code 1
-   | ERROR: Can not assign value without units to x, which is a length (add units, e.g. 2cm), in expression "x=2*ux"
-   | 
-   | Run with "-E help" for how to edit particles with expressions
-mcpltool --extract a1.mcpl out.mcpl --pick: exit code 1
-   | ERROR: Missing argument for --pick
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract a1.mcpl out.mcpl --pick x>1cm --pick y>1cm: exit code 1
-   | ERROR: -p specified more than once
-   | 
-   | Run with -h or --help for usage information
+mcpltool --extract a1.mcpl out.mcpl --edit=x > 10m: MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
+   same as with the Python API: True
+Results of the edit as expected: True
+mcpltool --extract a1.mcpl out.mcpl --edit ekin: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: "ekin" is neither a condition (e.g. a comparison) nor a change of the particles (e.g. x = 2*y), in expression "ekin"
+   | Run with "-e help" for how to write edit expressions
+mcpltool --extract a1.mcpl out.mcpl --edit foo>1: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: Unknown name "foo", in expression "foo>1" (names are the particle fields x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, and fileidx, the vectors pos, dir, and pol, pi, particle names like neutron, and variables assigned before)
+   | Run with "-e help" for how to write edit expressions
+mcpltool --extract a1.mcpl out.mcpl --edit x>1: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: Incompatible units in comparison: length and value without units (add units, e.g. 2cm), in expression "x>1"
+   | Run with "-e help" for how to write edit expressions
+mcpltool --extract a1.mcpl out.mcpl --edit x=2*ux: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: Can not assign a value without units to x, which is a length (add units, e.g. 2cm), in expression "x=2*ux"
+   | Run with "-e help" for how to write edit expressions
+mcpltool --extract a1.mcpl out.mcpl --edit: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -e takes an edit expression (to extract particles, use -x)
+mcpltool --extract a1.mcpl out.mcpl --edit x>1cm --edit y>1cm: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -e specified more than once
 mcpltool --extract a1.mcpl out.mcpl --edit wavelength=1.8Aa: exit code 1
-   | MCPL ERROR: wavelength can only be assigned to neutrons (pdgcode 2112) and gammas (pdgcode 22) in expression "wavelength=1.8Aa"
-mcpltool --pick x>1cm -j a1.mcpl: exit code 1
-   | ERROR: Do not specify -p or -E with --justhead
-   | 
-   | Run with -h or --help for usage information
-mcpltool --pick x>1cm -ba a1.mcpl: exit code 1
-   | ERROR: Do not specify other dump options with -b.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --pick x>1meV a1.mcpl: exit code 1
-   | ERROR: Incompatible units in comparison: length and energy in expression "x>1meV"
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --stats --pick x>1km a1.mcpl: exit code 1
-   | ERROR: Can not calculate statistics when no particles are picked
-   | 
-   | Run with -h or --help for usage information
-mcpltool --stats -pantimuon a1.mcpl: exit code 1
-   | ERROR: -p takes an expression (PICK): to pick particles of a type, use -p "pdgcode == antimuon"
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool -pfoo a1.mcpl: exit code 1
-   | ERROR: Unknown name "foo" in expression "foo" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool -pgamma -j a1.mcpl: exit code 1
-   | ERROR: -p takes an expression (PICK): to pick particles of a type, use -p "pdgcode == gamma"
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --repair --pick x>1cm a1.mcpl: exit code 1
-   | ERROR: -p can only be used when showing particles, or with -S, -w, -t, or -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --repair -pgamma a1.mcpl: exit code 1
-   | ERROR: -p can only be used when showing particles, or with -S, -w, -t, or -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool -p22 --merge out.mcpl a1.mcpl a2.mcpl: exit code 1
-   | ERROR: -p can only be used when showing particles, or with -S, -w, -t, or -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract -p0 a1.mcpl out.mcpl: exit code 1
-   | ERROR: -p takes an expression (PICK): to pick particles of a type, use -p "pdgcode == 0"
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract -pabc a1.mcpl out.mcpl: exit code 1
-   | ERROR: Unknown name "abc" in expression "abc" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract -pNeutron a1.mcpl out.mcpl: exit code 1
-   | ERROR: Unknown name "Neutron" in expression "Neutron" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --extract -pfoo a1.mcpl out.mcpl: exit code 1
-   | ERROR: Unknown name "foo" in expression "foo" (particle fields are: x, y, z, ux, uy, uz, polx, poly, polz, ekin, time, weight, pdgcode, userflags, wavelength, fileidx)
-   | 
-   | Run with "-p help" for how to pick particles with expressions
-mcpltool --keep-statsum a1.mcpl: exit code 1
-   | ERROR: --keep-statsum can only be used with -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --stats --keep-statsum a1.mcpl: exit code 1
-   | ERROR: --keep-statsum can only be used with -e.
-   | 
-   | Run with -h or --help for usage information
-mcpltool --extract --pick pdgcode == neutron: stat:sum:nsim = 1000.0
+   | python -m mcpl: The wavelength can only be set for neutrons and gammas, so the edit must filter out other particles before setting it (e.g. "pdgcode == neutron; wavelength = 1.8Aa"), in expression "wavelength=1.8Aa"
+mcpltool --edit x>1cm -j a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -e and -j can not be used together
+mcpltool --edit x>1cm -ba a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -b can not be combined with -j, -n, -l, -s, or -e
+mcpltool --edit x>1meV a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: Incompatible units in comparison: length and energy, in expression "x>1meV"
+   | Run with "-e help" for how to write edit expressions
+mcpltool --stats --edit x>1km a1.mcpl: exit code 1
+   | python -m mcpl: Can not calculate statistics when no particles are kept
+mcpltool --stats -pantimuon a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool -pfoo a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool -pgamma -j a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool --repair --edit x>1cm a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -e can only be used when showing particles, or with -S, -H, -t, or -x
+mcpltool --repair -pgamma a1.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool -p22 --merge out.mcpl a1.mcpl a2.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == 22")
+mcpltool --extract -p0 a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == 0")
+mcpltool --extract -pabc a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool --extract -pNeutron a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool --extract -pfoo a1.mcpl out.mcpl: exit code 2
+   | usage: python -m mcpl [options] FILE ...  (see python -m mcpl -h)
+   | python -m mcpl: error: -p is not an option (use -e, e.g. -e "pdgcode == neutron")
+mcpltool --extract --edit pdgcode == neutron: stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
 mcpltool --extract --edit z += 1cm; rotate_z(10deg): stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract -p pdgcode == gamma --edit wavelength = 1Aa: stat:sum:nsim = 1000.0
+mcpltool --extract --edit pdgcode == gamma; wavelength = 1Aa: stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 10 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract --edit weight *= 2: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when editing particle weights (use --keep-statsum to keep them)
+mcpltool --extract --edit weight *= 2: stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract --edit tmp = weight; weight = 2*tmp: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when editing particle weights (use --keep-statsum to keep them)
+mcpltool --extract --edit tmp = weight; weight = 2*tmp: stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract --edit weight *= 2 --keep-statsum: stat:sum:nsim = 1000.0
-   | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract --pick x > 0 --edit weight = 1 --keep-statsum: stat:sum:nsim = 1000.0
-   | MCPL: Successfully extracted 29 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract -l5 --edit weight *= 2 --keep-statsum: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+mcpltool --extract -l5: stat:sum:nsim = 166.66666666666666
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.166667)
    | MCPL: Successfully extracted 5 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract -l5: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
-   | MCPL: Successfully extracted 5 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract -s1 --pick x > 0: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+mcpltool --extract -s1 --edit x > 0: stat:sum:nsim = 966.6666666666666
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.966667)
    | MCPL: Successfully extracted 29 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract --pick mod(fileidx,2) == 0: stat:sum:nsim = None
-   | MCPL WARNING: Marking stat:sum entries in output file as not available (-1) when filtering based on particle positions
+mcpltool --extract -s3 -l2 --edit weight *= 2: stat:sum:nsim = 66.66666666666667
+   | MCPL: Scaling stat:sum entries in output file by the fraction of the particles in the range of -s and -l (0.0666667)
+   | MCPL: Successfully extracted 2 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract -s30: stat:sum:nsim = None
+   | MCPL WARNING: Setting stat:sum entries in output file to -1 (not available), as no particles are in the range of -s and -l
+   | MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract --edit mod(fileidx,2) == 0: stat:sum:nsim = None
+   | MCPL WARNING: Setting stat:sum entries in output file to -1 (not available), as -e filters on the positions of the particles in the file (fileidx)
    | MCPL: Successfully extracted 15 / 30 particles from a1.mcpl into out.mcpl
-mcpltool --extract -E x = 1cm*fileidx: stat:sum:nsim = 1000.0
+mcpltool --extract -l5 --edit n = fileidx; n > 5: stat:sum:nsim = None
+   | MCPL WARNING: Setting stat:sum entries in output file to -1 (not available), as -e filters on the positions of the particles in the file (fileidx)
+   | MCPL: Successfully extracted 0 / 30 particles from a1.mcpl into out.mcpl
+mcpltool --extract -e x = 1cm*fileidx: stat:sum:nsim = 1000.0
    | MCPL: Successfully extracted 30 / 30 particles from a1.mcpl into out.mcpl

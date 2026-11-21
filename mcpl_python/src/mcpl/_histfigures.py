@@ -71,13 +71,13 @@ def _hist2d_panel( h ):
                xlabel = _with_unit(h.xexpression,h.xunit,notes.get('x',h.xnote)),
                ylabel = _with_unit(h.yexpression,h.yunit,notes.get('y',h.ynote)),
                aspect = h.aspect, logx = h.logx, logy = h.logy )
-    p.add(Hist2D(h.xedges,h.yedges,h.contents,logz = h.logz))
+    p.add(Hist2D(h.xedges,h.yedges,h.contents,logz = _log_scale(h.logz,[ h.contents ])))
     return p
 
 def _points3d_panel( h ):
     x, y, z = h.labels
     p = Panel( title = '\n'.join( t for t in ( h.title, points_note(h) ) if t ),
-               xlabel = x, ylabel = y, zlabel = z )
+               xlabel = x, ylabel = y, zlabel = z, aspect = 1 if h.equal else None )
     for i, ( label, pts ) in enumerate(h.groups.items()):
         p.add(Scatter3D(pts[:,0],pts[:,1],pts[:,2],label = h._plot_label(label),
                         color = h.colors.get(label,i)))
@@ -86,9 +86,9 @@ def _points3d_panel( h ):
 def points_note( h ):
     n = sum( len(p) for p in h.groups.values() )
     if n >= h.nparticles:
-        return f'all {h.nparticles:,} particles'
-    how = 'with their weights' if h.weighted else 'all equally likely'
-    return f'{n:,} of {h.nparticles:,} particles, chosen at random {how}'
+        return f'all {h.nparticles:,} particles shown'
+    how = 'according to weights' if h.weighted else 'all equally likely'
+    return f'{n:,} of {h.nparticles:,} particles, randomly sampled {how}'
 
 def _xlabel( histograms ):
     labels = dict.fromkeys( _with_unit(h.expression,h.unit,h._plot_notes.get('x',h.note))

@@ -47,13 +47,14 @@ class _Result:
     histogram (of _histfill), which can be plotted"""
     __slots__ = ( '_d', )
     def __init__( self ):
+        """(Made by mcpl.histogram, not directly.)"""
         raise TypeError(f'{type(self).__name__} objects are made by mcpl.histogram')
 
     def plot( self, filename = None ):
         """Show the plot in a window (with matplotlib), or save it in a file if
         filename is given, in the format given by its extension: .pdf, .png,
-        or .svg (with matplotlib), or .txt (drawn as text). Existing files are
-        not overwritten. Returns the list of created files when saving."""
+        or .svg (with matplotlib), or .txt (drawn as text). An existing file is
+        an error (it is not overwritten). Returns the list of created files when saving."""
         from ._histfigures import figure
         from ._plotting import save, show
         if filename:
@@ -131,16 +132,14 @@ class HistDiscrete(_Result):
         return _readonly([ self._d._value_sums[k] for k in self._sorted() ])
 
 class PointSet3D(_Result):
-    """Values of three expressions for particles chosen at random with their
-    weights, the result of histogram() for a histogram string with three
-    expressions, e.g. "x/cm : y/cm : z/cm". At most as many particles as the
-    option points gives (5000 unless given) are chosen, in proportion to their
-    weights (or all equally likely, with the option unweighted): the particles
-    with the largest values of u^(1/w), where w is the weight and u a number
-    from a fixed hash of the position of the particle in the file. So the
-    same particles are always chosen for the same file, and particles which
-    remain after a stricter pick stay. With fewer particles, all are used.
-    Their plots say which particles they show."""
+    """Values of three expressions for randomly sampled particles, the result
+    of histogram() for a histogram string with three expressions, e.g.
+    "x/cm : y/cm : z/cm". At most maxpoints particles (5000 unless given) are
+    sampled according to their weights, none more than once (all equally
+    likely with the option unweighted). The same file always gives the same
+    particles, and particles which remain after a stricter filter stay. With
+    fewer particles, all are used. Their plots say which particles they
+    show."""
     __slots__ = ()
     @property
     def expressions( self ):
@@ -159,17 +158,21 @@ class PointSet3D(_Result):
 _public_classes = { _Hist1DData : Hist1D, _HistDiscreteData : HistDiscrete,
                     _Hist2DData : Hist2D, _PointSet3DData : PointSet3D }
 
-def histogram( file, expression, *, pick = None ):
+def histogram( file, expression ):
     """Histogram of the values of one or more expressions (see ParticleValue)
-    for the particles in an MCPL file (picked with pick, see ParticleFilter),
-    for instance:
+    for the particles in an MCPL file (a file name, or an MCPLFile, whose
+    skip, limit, and edit apply), for instance:
 
-       h = mcpl.histogram( "myfile.mcpl", "ekin/eV;logx;lethargy",
-                           pick = "pdgcode == neutron" )
+       h = mcpl.histogram( "myfile.mcpl", "ekin/eV;logx;lethargy" )
        h.plot()
        print( h.edges, h.contents )
 
-    The expression is a histogram string, as for mcpltool -w (see mcpltool
+    or for neutrons only:
+
+       with mcpl.MCPLFile( "myfile.mcpl", edit = "pdgcode == neutron" ) as f:
+           h = mcpl.histogram( f, "ekin/eV;logx;lethargy" )
+
+    The expression is a histogram string, as for mcpltool -H (see mcpltool
     --hist-help), with one expression for a Hist1D (or a HistDiscrete
     with the option bar), two for a Hist2D (as in "x/cm : y/cm"), or
     three for a PointSet3D (as in "x/cm : y/cm : z/cm"). The values are in
@@ -185,7 +188,7 @@ def histogram( file, expression, *, pick = None ):
     o = _parse_hist(expression)
     if o['print']:
         raise MCPLError('The histogram option print is only for the mcpltool command')
-    data = _fill([ file ],o,pick = pick)
+    data = _fill([ file ],o)
     res = object.__new__(_public_classes[type(data)])
     res._d = data
     return res

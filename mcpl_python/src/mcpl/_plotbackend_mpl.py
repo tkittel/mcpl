@@ -211,7 +211,7 @@ def _draw_panel( fig, ax, panel, several = False ):
                     transform=ax.transAxes)
     import warnings
     with warnings.catch_warnings():
-        #(plots without positive values, e.g. when no particles are picked,
+        #(plots without positive values, e.g. when no particles are kept,
         #are just empty, which matplotlib warns about):
         warnings.filterwarnings('ignore',message='Data has no positive values')
         #(only with positive values, which matplotlib can not draw without,
@@ -225,7 +225,11 @@ def _draw_panel( fig, ax, panel, several = False ):
     if panel.ylim:
         ax.set_ylim(*panel.ylim)
     if panel.aspect:
-        ax.set_aspect(panel.aspect,adjustable='box')
+        if hasattr(ax,'set_zlabel'):
+            ax.set_aspect('equal',adjustable='box')
+            _single_tick_on_short_axes(ax)
+        else:
+            ax.set_aspect(panel.aspect,adjustable='box')
     if panel.title:
         ax.set_title(panel.title)
     if panel.xlabel:
@@ -238,6 +242,17 @@ def _draw_panel( fig, ax, panel, several = False ):
         #(with larger points in the legend than in 3D plots):
         ax.legend(fontsize='small',markerscale=4 if hasattr(ax,'set_zlabel') else 1)
     ax.grid(alpha=0.3)
+
+def _single_tick_on_short_axes( ax ):
+    from matplotlib.ticker import FixedLocator, MaxNLocator
+    axes = ( ( ax.xaxis, ax.get_xlim3d() ), ( ax.yaxis, ax.get_ylim3d() ),
+             ( ax.zaxis, ax.get_zlim3d() ) )
+    longest = max( hi - lo for _, ( lo, hi ) in axes )
+    for axis, ( lo, hi ) in axes:
+        if hi - lo < 0.2 * longest:
+            middle = 0.5 * ( lo + hi )
+            ticks = MaxNLocator(nbins=1).tick_values(lo,hi)
+            axis.set_major_locator(FixedLocator([ min(ticks,key=lambda t : abs(t - middle)) ]))
 
 def _positive( interval ):
     return bool( np.isfinite(interval[1]) and interval[1] > 0 )

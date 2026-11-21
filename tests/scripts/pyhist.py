@@ -24,7 +24,7 @@
 
 # Test histograms: mcpl.histogram (its read-only results), the histograms with
 # all their details and options (made as by mcpl.histogram and mcpltool, see
-# _histfill), and mcpltool -w and -t, using the plotting backend for tests
+# _histfill), and mcpltool -H and -t, using the plotting backend for tests
 # (which prints descriptions of the figures), and that plot_stats is no longer
 # available.
 
@@ -45,7 +45,6 @@ from MCPLTestUtils.plots import (
     hist_figure,
     hist_panel,
     internal_histogram,
-    internal_histogram2d,
 )
 
 #(no windows, also where there is a display, so plots which would be shown
@@ -57,13 +56,9 @@ shutil.copy(test_data_dir.joinpath('example.mcpl'),'example.mcpl')
 shutil.copy(test_data_dir.joinpath('ref','reffile_1.mcpl'),'reffile_1.mcpl')
 example_file = pathlib.Path('example.mcpl')
 ref1 = pathlib.Path('reffile_1.mcpl')
-#(the histograms with all their details, and the options also as keyword
-#arguments, see internal_histogram):
+#(the histograms with all their details, see internal_histogram):
 def ihist( *args, **kwargs ):
     return internal_histogram(mcpl,*args,**kwargs)
-
-def ihist2d( *args, **kwargs ):
-    return internal_histogram2d(mcpl,*args,**kwargs)
 
 def show(obj):
     figs = obj if isinstance(obj,list) else [ hist_figure(mcpl,obj) ]
@@ -72,58 +67,45 @@ def show(obj):
 def test_histograms():
     with mcpl.MCPLFile(example_file) as f:
         b = f.read_block()
-    h = ihist(example_file, 'ekin/MeV', logx=True, display_by='pdgcode')
+    h = ihist(example_file, 'ekin/MeV;logx;display_by=pdgcode')
     show(h)
     assert np.isclose(sum(c.sum() for c in h.contents.values()), b.weight.sum())
-    h = ihist(example_file, 'ekin/eV', pick='pdgcode == neutron',
-                       lethargy=True, bins=20, display_by='single')
+    h = ihist(example_file, 'ekin/eV;lethargy;bins=20;display_by=single',
+              edit='pdgcode == neutron')
     show(h)
     ref = np.histogram(b.ekin[b.pdgcode==2112]*1e6, bins=h.edges)[0]
     assert np.allclose(h.contents[None], ref)
     assert np.allclose(h.values(), ref/np.log(h.edges[1:]/h.edges[:-1]))
     print(h.to_text())
-    h = ihist(example_file, 'acos(uz)/deg', range=(0,90), bins=9,
-                       display_by='x > 0cm', unweighted=True)
+    h = ihist(example_file, 'acos(uz)/deg;range=0:90;bins=9;display_by=x > 0cm;unweighted')
     show(h)
     print(h.to_text())
-    h = ihist([example_file, ref1], 'x/cm', range=(-20,20), bins=8)
+    h = ihist([example_file, ref1], 'x/cm;range=-20:20;bins=8')
     show(h)
     print('underflow:', h.underflow, 'overflow:', h.overflow)
     #(at most 8 curves, the others combined into one):
-    h = ihist(example_file, 'pdgcode', display_by='mod(fileidx,10)',
-                       range=(-300,2300), bins=26)
+    h = ihist(example_file, 'pdgcode;display_by=mod(fileidx,10);range=-300:2300;bins=26')
     show(h)
-    h = ihist2d(example_file, 'x/cm', 'y/cm', bins=10,
-                         pick=mcpl.ParticleFilter('pdgcode == gamma'))
+    h = ihist(example_file, 'x/cm : y/cm;bins=10', edit=mcpl.ParticleEdit('pdgcode == gamma'))
     show(h)
     assert np.isclose(h.contents.sum(), np.count_nonzero(b.pdgcode==22))
     #No selected particles, but a range (so an empty histogram), with splits:
     for split in ('pdgcode', 'x > 0cm'):
-        h = ihist(example_file, 'ekin/MeV', pick='x > 1km',
-                           range=(0,10), bins=2, display_by=split)
+        h = ihist(example_file, f'ekin/MeV;range=0:10;bins=2;display_by={split}', edit='x > 1km')
         print(f'empty histogram with display_by={split!r}:', h.to_text())
-    for args, kwargs in ( (('ekin',),{}), (('ekin/MeV',),{'pick':'x > 1km'}),
-                          (('x/cm',),{'logx':True,'range':(-1,1)}),
-                          (('wavelength',),{}), (('x/cm',),{'display_by':'x'}),
-                          #(the arguments bins and range):
-                          (('x/cm',),{'bins':0}), (('x/cm',),{'bins':-3}), (('x/cm',),{'bins':2.5}),
-                          (('x/cm',),{'bins':'x'}), (('x/cm',),{'bins':True}),
-                          (('x/cm',),{'range':(5,1)}), (('x/cm',),{'range':(1,1)}),
-                          (('x/cm',),{'range':(0,float('inf'))}), (('x/cm',),{'range':'a'}),
-                          (('x/cm',),{'range':(1,2,3)}) ):
+    for text, kwargs in ( ('ekin',{}), ('ekin/MeV',{'edit':'x > 1km'}),
+                          ('x/cm;logx;range=-1:1',{}), ('wavelength',{}), ('x/cm;display_by=x',{}),
+                          #(the options bins and range):
+                          ('x/cm;bins=0',{}), ('x/cm;bins=-3',{}), ('x/cm;bins=2.5',{}),
+                          ('x/cm;bins=x',{}), ('x/cm;range=5:1',{}), ('x/cm;range=1:1',{}),
+                          ('x/cm;range=0:inf',{}), ('x/cm;range=a',{}), ('x/cm;range=1:2:3',{}),
+                          ('x/cm : y/cm;bins=5,0',{}), ('x/cm : y/cm;xrange=1:0',{}),
+                          ('x/cm : y/cm;yrange=a',{}) ):
         try:
-            ihist(example_file, *args, **kwargs)
-            print(f'histogram{args} {kwargs}: no error')
+            ihist(example_file, text, **kwargs)
+            print(f'histogram {text!r} {kwargs}: no error')
         except mcpl.MCPLError as e:
-            print(f'histogram{args} {kwargs}: {e}')
-    for kwargs in ( {'bins':(5,0)}, {'bins':[3]}, {'xrange':(1,0)}, {'yrange':'a'} ):
-        try:
-            ihist2d(example_file, 'x/cm', 'y/cm', **kwargs)
-            print(f'histogram2d {kwargs}: no error')
-        except mcpl.MCPLError as e:
-            print(f'histogram2d {kwargs}: {e}')
-    h = ihist(example_file, 'x/cm', bins=np.int64(4), range=[-1,1])
-    print('bins as a numpy integer, and range as a list:', len(h.edges)-1, h.edges[[0,-1]].tolist())
+            print(f'histogram {text!r} {kwargs}: {e}')
 
 def test_plot_stats():
     try:
@@ -144,24 +126,27 @@ def test_public_api():
           'as numpy:', np.allclose(h.contents, ref))
     for e in ( 'x;range=-0.1m:0.1m;bins=2', 'ekin;bins=2', 'ekin/keV;bins=2' ):
         print(f'edges of {e!r}:', mcpl.histogram(ex, e).edges.tolist())
-    h = mcpl.histogram(ex, 'ekin/MeV;bins=5;display_by=pdgcode', pick='x > 0cm')
-    print('contents of all curves, with a pick:', np.isclose(h.contents.sum(), w[b.x > 0].sum()))
+    with mcpl.MCPLFile(ex, edit='x > 0cm') as f:
+        h = mcpl.histogram(f, 'ekin/MeV;bins=5;display_by=pdgcode')
+    print('contents of all curves, with an edit:', np.isclose(h.contents.sum(), w[b.x > 0].sum()),
+          '| title:', repr(h._d.title))
     h2 = mcpl.histogram(ex, 'x/cm : y/cm;bins=3,2')
     print(type(h2).__name__, h2.expressions, h2.xedges.tolist(), h2.yedges.tolist(),
           h2.contents.shape, np.isclose(h2.contents.sum(), w.sum()))
     hd = mcpl.histogram(ex, 'pdgcode;bar=2')
     print(type(hd).__name__, repr(hd.expression), hd.values.tolist(), hd.contents.tolist())
-    p3 = mcpl.histogram(ex, 'x/cm : y/cm : z/cm;points=10')
+    p3 = mcpl.histogram(ex, 'x/cm : y/cm : z/cm;maxpoints=10')
     print(type(p3).__name__, p3.expressions, p3.points.shape, p3.nparticles)
     from mcpldev._plotbackend_test import describe
     print(describe([ hist_figure(mcpl,p3) ]).splitlines()[1])
     print(describe([ hist_figure(mcpl,mcpl.histogram(ex, 'x : y : z')) ]).splitlines()[1])
     #(the particles chosen depend only on the particles, so those which remain
-    #after a stricter pick stay chosen):
-    full = mcpl.histogram(ex, 'x/cm : y/cm : z/cm;points=50')
-    sub = mcpl.histogram(ex, 'x/cm : y/cm : z/cm;points=50', pick='x > 0cm')
+    #after a stricter filter stay chosen):
+    full = mcpl.histogram(ex, 'x/cm : y/cm : z/cm;maxpoints=50')
+    with mcpl.MCPLFile(ex, edit='x > 0cm') as f:
+        sub = mcpl.histogram(f, 'x/cm : y/cm : z/cm;maxpoints=50')
     kept = { tuple(p) for p in full.points.tolist() if p[0] > 0 }
-    print(f'{len(kept)} of the points have x > 0, and all are chosen with the pick x > 0:',
+    print(f'{len(kept)} of the points have x > 0, and all are chosen with the edit x > 0:',
           kept <= { tuple(p) for p in sub.points.tolist() })
     for r in ( h, hd, h2, p3 ):
         print(type(r).__name__, [ a for a in dir(r) if not a.startswith('_') ],
@@ -197,14 +182,14 @@ def test_public_api():
         print(f'plot to an existing file: {e}')
 
 def test_autobins():
-    #Without bins, the number of bins follows from the effective number of
-    #entries (square root, clamped to [10,400]), after histogramming with many
-    #bins which are then merged exactly:
+    #Without bins, the number of bins follows from the number of entries
+    #(square root, clamped to [10,400]), after histogramming with many bins
+    #which are then merged exactly:
     from mcpldev._histfill import _auto_nbins, _nice_nbins
     print('nice numbers of bins:',[ (m,_nice_nbins(m)) for m in (1200,400,239,83,37,15,8) ])
-    for neff in (1, 100, 1000, 1e4, 1e5, 1e6):
-        print(f'neff={neff:g}: bins of 1080 -> {_auto_nbins(neff,1080)},'
-              f' of 216 -> {_auto_nbins(neff,216)}, 2D of 216 -> {_auto_nbins(neff,216,2)}')
+    for n in (1, 100, 1000, 1e4, 1e5, 1e6):
+        print(f'n={n:g}: bins of 1080 -> {_auto_nbins(n,1080)},'
+              f' of 216 -> {_auto_nbins(n,216)}, 2D of 216 -> {_auto_nbins(n,216,2)}')
     #Sanity of the choices for all plot widths and a range of statistics: the
     #bins merge exactly, few columns are unused, and the number of bins is
     #close to the target unless the plot is too narrow for it:
@@ -212,9 +197,9 @@ def test_autobins():
     stats, nbad = [], 0
     for ncols in [None] + list(range(29,240)):
         nb = _nice_nbins(1200 if ncols is None else ncols)
-        for neff in (1,3,10,30,100,300,1e3,3e3,1e4,3e4,1e5,1e6,1e8):
-            n = _auto_nbins(neff,nb)
-            target = max(10,min(400,round(math.sqrt(neff))))
+        for nentries in (1,3,10,30,100,300,1e3,3e3,1e4,3e4,1e5,1e6,1e8):
+            n = _auto_nbins(nentries,nb)
+            target = max(10,min(400,round(math.sqrt(nentries))))
             unused = 0.0 if ncols is None else ( ncols - nb ) / ncols
             capped = ( n == nb )#(every column used, narrow plot)
             ratio = n / target
@@ -222,41 +207,54 @@ def test_autobins():
                    and ( capped or 0.6 <= ratio <= 1.5 ) )
             nbad += ( not ok )
             stats.append((ratio,unused,capped))
-    print(f'{len(stats)} (ncols,neff) cases, {nbad} bad, ratio to target'
+    print(f'{len(stats)} (ncols,nentries) cases, {nbad} bad, ratio to target'
           f' {min(r for r,_,c in stats if not c):.2f}..{max(r for r,_,c in stats if not c):.2f}'
           f' when not capped, {sum(c for _,_,c in stats)} capped by narrow plots,'
           f' at most {100*max(u for _,u,_ in stats):.0f}% unused columns')
     h = ihist(example_file, 'x/cm')
-    hf = ihist(example_file, 'x/cm', bins=1080)
+    hf = ihist(example_file, 'x/cm;bins=1080')
     v, vf = h.values(), hf.values()
     print(f'auto: {len(h.edges)-1} bins, sum {v.sum():g} (1080 bins: {vf.sum():g}),'
           f' merged exactly: {np.allclose(v,vf.reshape(len(v),-1).sum(axis=1))},'
           f' same edges: {np.allclose(h.edges,hf.edges[::1080//len(v)])},'
           f' for display: {h._display_bins}')
-    h = ihist(example_file, 'x/cm', pick='pdgcode == 2212')
+    h = ihist(example_file, 'x/cm', edit='pdgcode == 2212')
     print(f'auto with few particles: {len(h.edges)-1} bins, sum {h.values().sum():g}')
     h = ihist(example_file, 'x/cm', _maxbins=83)
     print(f'auto with at most 83 bins: {len(h.edges)-1} bins, for display: {h._display_bins}')
-    h = ihist2d(example_file, 'x/cm', 'y/cm')
+    h = ihist(example_file, 'x/cm : y/cm')
     print(f'auto 2D: {h.contents.shape} bins, sum {h.contents.sum():g},'
           f' for display: {h._display_bins}')
-    h = ihist2d(example_file, 'x/cm', 'y/cm', _maxbins=(69,15))
+    h = ihist(example_file, 'x/cm : y/cm', _maxbins=(69,15))
     print(f'auto 2D with at most (69,15) bins: {h.contents.shape} bins,'
           f' sum {h.contents.sum():g}, for display: {h._display_bins}')
-    h = ihist2d(example_file, 'x/cm', 'y/cm', bins=(8,4))
-    print(f'2D with bins=(8,4): {h.contents.shape} bins, for display: {h._display_bins}')
+    h = ihist(example_file, 'x/cm : y/cm;bins=8,4')
+    print(f'2D with bins=8,4: {h.contents.shape} bins, for display: {h._display_bins}')
+    #(the same number of bins when a few particles have most of the weight, as
+    #the bins show where the particles are; particles with weight 0 do not
+    #count):
+    rng = np.random.default_rng(1)
+    nb = 100000
+    x, y = rng.normal(0,1,nb), rng.normal(0,1,nb)
+    for name, w in ( ( 'equal weights', np.ones(nb) ),
+                     ( 'weights spread over 8 decades', 10**rng.uniform(-4,4,nb) ),
+                     ( 'half of the weights 0', np.where(np.arange(nb)%2,1.0,0.0) ) ):
+        with mcpl.MCPLOutFile('weighted.mcpl', allow_overwrite = True) as o:
+            o.add_particles( pdgcode = 2112, ekin = 1.0, x = x, y = y, uz = 1.0, weight = w )
+        h1, h2 = ihist('weighted.mcpl', 'x/cm'), ihist('weighted.mcpl', 'x/cm : y/cm')
+        print(f'auto with {name}: {len(h1.edges)-1} bins, 2D {h2.contents.shape} bins')
 
 def tool(*args):
     out = io.StringIO()
     rc = 0
-    with contextlib.redirect_stdout(out):
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
             mcpl.app_mcpltool(['mcpltool',*args])
         except SystemExit as e:
             rc = e.code
         except mcpl.MCPLError as e:
             #(as the mcpltool command):
-            print(f'MCPL ERROR: {e!s}')
+            print(f'mcpltool: {e!s}')
             rc = 1
     print(f'mcpltool {" ".join(args)}: exit code {rc}')
     for line in out.getvalue().splitlines():
@@ -264,75 +262,78 @@ def tool(*args):
 
 def test_cmdline():
     ex = str(example_file)
-    tool('-w','ekin/MeV;logx=1;display_by=pdgcode',ex)
-    tool('-t=ekin/eV;lethargy=1;bins=5;print=1','-p','pdgcode == neutron',ex)
-    tool('--window','x/cm : y/cm;bins=4;print=1','-p','pdgcode == gamma',ex)
-    tool('--terminal=x/cm:y/cm;bins=2;xrange=-10:10;yrange=0:5;print=1',ex)
-    tool('-w','x/cm : y/cm;bins=2;xrange=-10:10;print=1',ex)
-    tool('-w','x/cm : y/cm;bins=3,2;print=1',ex)
-    tool('-w','x/cm;range=-10:10;bins=4',ex,str(ref1))
-    tool('-w','time/ms;logx=1;logy=1;unweighted=1',ex)
-    tool('-t','ekin/MeV : time/ms;logx=1;logy=auto',ex)
-    tool('-w','ekin/MeV;display_by=pdgcode;range=0:10;bins=2;print=1',
-         '-p','x > 1km',ex)
-    #-l, -s, and -E (the particles are picked before they are edited):
-    tool('-w','z/cm;bins=2;range=0:100;print=1','-s1000',ex)
+    tool('-H','ekin/MeV;logx=1;display_by=pdgcode',ex)
+    tool('-t','-H','ekin/eV;lethargy=1;bins=5;print=1','-e','pdgcode == neutron',ex)
+    tool('--hist','x/cm : y/cm;bins=4;print=1','-e','pdgcode == gamma',ex)
+    tool('--terminal','--hist=x/cm:y/cm;bins=2;xrange=-10:10;yrange=0:5;print=1',ex)
+    tool('-H','x/cm : y/cm;bins=2;xrange=-10:10;print=1',ex)
+    tool('-H','x/cm : y/cm;bins=3,2;print=1',ex)
+    tool('-H','x/cm;range=-10:10;bins=4',ex,str(ref1))
+    tool('-H','time/ms;logx=1;logy=1;unweighted=1',ex)
+    tool('-t','-H','ekin/MeV : time/ms;logx=1;logy=auto',ex)
+    tool('-H','ekin/MeV;display_by=pdgcode;range=0:10;bins=2;print=1',
+         '-e','x > 1km',ex)
+    #-l, -s, and -e (where filter conditions after changes see the changed values):
+    tool('-H','z/cm;bins=2;range=0:100;print=1','-s1000',ex)
     #(numbers like 1e3 for -l and -s):
-    tool('-w','z/cm;bins=2;range=0:100;print=1','-s1e3','-l2.5e1',ex)
-    tool('-w','z/cm;bins=2;range=0:100;print=1','-l3','-E','z += 50cm',ex)
-    tool('-w','z/cm;bins=2;range=0:100;print=1','--pick=z < 25cm',
-         '--edit=z += 50cm',ex)
+    tool('-H','z/cm;bins=2;range=0:100;print=1','-s1e3','-l2.5e1',ex)
+    tool('-H','z/cm;bins=2;range=0:100;print=1','-l3','-e','z += 50cm',ex)
+    tool('-H','z/cm;bins=2;range=0:100;print=1','--edit=z < 25cm; z += 50cm',ex)
+    tool('-H','z/cm;bins=2;range=0:100;print=1','--edit=z += 50cm; z < 75cm',ex)
     #(abbreviated long options):
-    tool('--win=ekin/MeV;print=1;bins=2','--pi','pdgcode==22',ex)
-    for bad in ( ['-w','ekin',ex], ['-w','ekin/MeV;bins=0',ex],
-                 ['-w','ekin/MeV;range=1',ex], ['-w','ekin/MeV;range=2:1',ex],
-                 ['-w','ekin/MeV;range=1:2,3:4',ex], ['-w','ekin/MeV;xrange=1:2',ex],
-                 ['-w','x/cm : y/cm;range=1:2',ex],
-                 ['-w','x/cm : y/cm;logx=1;equal',ex], ['-w','x/cm : y/cm : z/cm',ex], ['-w','x : y : z : x',ex], ['-w','x : y : z;bins=5',ex],
-                 ['-w','x/cm;bins',ex], ['-w','x/cm;logx',ex], ['-w','x/cm;logx=true',ex],
-                 ['-w','x/cm;logy=yes',ex], ['-w','x/cm;logx=2',ex], ['-w','x/cm;logy=auto',ex],
-                 ['-w','x/cm;logx=1;logx=1',ex], ['-w','x/cm;foo',ex],
+    tool('--hist=ekin/MeV;print=1;bins=2','--ed','pdgcode==22',ex)
+    for bad in ( ['-H','ekin',ex], ['-H','ekin/MeV;bins=0',ex],
+                 ['-H','ekin/MeV;range=1',ex], ['-H','ekin/MeV;range=2:1',ex],
+                 ['-H','ekin/MeV;range=1:2,3:4',ex], ['-H','ekin/MeV;xrange=1:2',ex],
+                 ['-H','x/cm : y/cm;range=1:2',ex],
+                 ['-H','x/cm : y/cm;logx=1;equal',ex], ['-H','x/cm : y/cm : z/cm',ex], ['-H','x : y : z : x',ex], ['-H','x : y : z;bins=5',ex],
+                 ['-H','x/cm;bins',ex], ['-H','x/cm;logx',ex], ['-H','x/cm;logx=true',ex],
+                 ['-H','x/cm;logy=yes',ex], ['-H','x/cm;logx=2',ex], ['-H','x/cm;logy=auto',ex],
+                 ['-H','x/cm;logx=1;logx=1',ex], ['-H','x/cm;foo',ex],
                  ['--logx',ex], ['--bins','10',ex],
-                 ['-o','a.pdf',ex], ['-w','x/cm','-e',ex,'out.mcpl'],
-                 ['-w','x/cm'], ['-w','x/cm;print=1','-o','a.png',ex],
+                 ['-o','a.pdf',ex], ['-H','x/cm','-x',ex,'out.mcpl'],
+                 ['-H','x/cm'], ['-H','x/cm;print=1','-o','a.png',ex],
                  #(logx=auto: logarithmic for positive values over more than
                  #two decades, else linear):
-                 ['-w','ekin/MeV;logx=auto;bins=3;print=1',ex], ['-w','x/cm;logx=auto;bins=3;print=1',ex],
-                 ['-w','ekin/MeV;logx=auto;range=1:10;bins=3;print=1',ex],
-                 ['-w','x/cm','-o','a.txt',ex], ['-t','x/cm','-o','a.png',ex] ):
+                 ['-H','ekin/MeV;logx=auto;bins=3;print=1',ex], ['-H','x/cm;logx=auto;bins=3;print=1',ex],
+                 ['-H','ekin/MeV;logx=auto;range=1:10;bins=3;print=1',ex],
+                 ['-H','x/cm','-o','a.mp4',ex], ['-t','-H','x/cm','-o','a.png',ex] ):
         tool(*bad)
 
 def test_cmdline_more():
     #Statistics, saving a file with the test backend (which describes the
-    #figures), and argument errors (also of the forms of -w and -t):
+    #figures), and argument errors (also of the forms of -t):
     ex = str(example_file)
-    tool('-S','-o','stats.txt','-p','pdgcode == gamma',ex)
-    tool('-S','-s1000','-E','x = 1cm',ex)
-    tool('-t','x/cm;bins=3','-o','hist.txt',ex)
+    tool('-S','-o','stats.txt','-e','pdgcode == gamma',ex)
+    tool('-S','-s1000','-e','x = 1cm',ex)
+    tool('-H','x/cm;bins=3','-o','hist.txt',ex)
     #(the errors as without the test backend):
     with _forced_backend(None):
         for bad in ( ['-p','neutron',ex], ['-p2112',ex], ['-p',' gamma ',ex],
                      ['-p'], ['-lX',ex], ['-l',ex], ['-l1,000',ex], ['-l1.5',ex],
                      ['-s1e-3',ex], ['-l2\u00b2',ex], ['-l99999999999999999999',ex],
                      #(a directory, as file):
-                     ['..'], ['-S','..'], ['-t','x/cm','..'],
-                     ['-p','x > 0','-p','x < 1cm',ex], ['--pdf',ex], ['--gui',ex],
-                     ['--select','x > 0',ex], ['-S','-t','x',ex],
-                     ['-S','-w','x/cm',ex], [ex,ex,ex],
-                     ['-w','x/cm;bins=2;print','-w','pdgcode;bar=2;print',ex],
+                     ['..'], ['-S','..'], ['-t','-H','x/cm','..'],
+                     ['-e','x > 0','-e','x < 1cm',ex], ['--pdf',ex], ['--gui',ex],
+                     ['--select','x > 0',ex], ['-S','-t','-H','x',ex],
+                     ['-S','-H','x/cm',ex], [ex,ex,ex],
+                     ['-H','x/cm;bins=2;print','-H','pdgcode;bar=2;print',ex],
                      ['--text',ex], ['--text',ex,'hist.txt'],
-                     ['-t',ex], ['-w',ex], ['-t',ex,ex], ['-w',ex,'x/cm'], ['-wx/cm',ex],
+                     ['-t',ex], ['-t',ex,ex],
                      ['-H','x/cm',ex], ['-B','test',ex], ['--te','x',ex],
-                     ['-j','-w','x/cm',ex], ['--no-comment','-S',ex],
-                     ['-w','x/cm : y/cm;display_by=pdgcode',ex],
-                     ['-w','x/cm','-o','hist',ex], ['-w','x/cm','-o','hist.jpg',ex],
-                     ['-w','x/cm','-o','hist.png','-d',ex],
-                     ['-p','x = 1cm; x > 0',ex], ['-p','x > "1"',ex], ['-E','z = 1cm, x = 0',ex] ):
+                     ['-j','-H','x/cm',ex], ['--no-comment','-S',ex],
+                     ['-H','x/cm : y/cm;display_by=pdgcode',ex],
+                     ['-H','x/cm','-o','hist',ex], ['-H','x/cm','-o','hist.jpg',ex],
+                     ['-H','x/cm','-o','hist.png','-d',ex],
+                     ['-e','x > "1"',ex], ['-e','z = 1cm, x = 0',ex], ['-E','x > 0',ex],
+                     #(values starting with "-", or none):
+                     ['-x','-e','-pdgcode<0',ex,'out.mcpl'], ['-x','-e','-l','5',ex,'out.mcpl'],
+                     ['-H','-x/cm',ex], [ex,'-e'], ['-e','-p2112',ex,'out.mcpl'] ):
             tool(*bad)
 
 def test_help_topics():
     #Only the start of each topic (the rest are tables of all names):
-    for args in ( ['-p','help'], ['--edit=help'], ['--hist-help'] ):
+    for args in ( ['-e','help'], ['--edit=help'], ['--hist-help'], ['-H','help'] ):
         out = io.StringIO()
         rc = 0
         with contextlib.redirect_stdout(out):
@@ -359,12 +360,12 @@ def test_units():
                         ( 'wavelength, log axis 1e-3 to 100Aa', ((1,0,0,0),1e-11,1e-6,True,True) ),
                         ( 'wavelength, up to 1mm', ((1,0,0,0),0,0.1,False,True) ), ( 'no units', (None,0,1) ) ):
         print(f'unit of {what}: {_plot_unit(*args)}')
-    for e, kw in ( ( 'x', {} ), ( 'ekin;logx=auto', {} ), ( 'wavelength', { 'pick' : 'pdgcode == neutron' } ),
+    for e, kw in ( ( 'x', {} ), ( 'ekin;logx=auto', {} ), ( 'wavelength', { 'edit' : 'pdgcode == neutron' } ),
                    ( 'x;range=-10cm:10cm;bins=2', {} ), ( 'x;range=0:1m;bins=2', {} ), ( 'x/cm;bins=2', {} ),
                    ( 'hypot(x,y)', {} ) ):
         h = ihist(ex,e,**kw)
         print(f'histogram({e!r}): label {h.label!r}, edges from {h.edges[0]:.4g} to {h.edges[-1]:.4g}')
-    h = ihist2d(ex,'x','ekin/MeV',bins=2)
+    h = ihist(ex,'x : ekin/MeV;bins=2')
     print('histogram2d(x, ekin/MeV):', h.to_text().splitlines()[0])
     for e in ( 'x;range=-10:10', 'x/cm;range=-10cm:10cm', 'ekin;range=0cm:1cm', 'x;range=1cm', 'x;range=y:1cm' ):
         try:
@@ -377,26 +378,25 @@ def test_bars_groups_domains():
     #Bars of distinct values, split groups, and expressions which are only
     #defined for some particles (wavelengths):
     for e, kw in ( ( 'pdgcode;bar=auto', {} ), ( 'pdgcode;bar=3', {} ),
-                   ( 'mod(abs(pdgcode),7);bar=auto;unweighted=1', {} ), ( 'pdgcode', { 'bar' : 2 } ),
-                   ( 'pdgcode;bar=auto', { 'pick' : 'pdgcode != neutron' } ),
+                   ( 'mod(abs(pdgcode),7);bar=auto;unweighted=1', {} ), ( 'pdgcode;bar=2', {} ),
+                   ( 'pdgcode;bar=auto', { 'edit' : 'pdgcode != neutron' } ),
                    ( 'round(x/10cm);bar=4;logy=1', {} ), ( 'mod(floor(ekin/MeV),3);bar=auto;logy=0', {} ) ):
         h = ihist(ex,e,**kw)
         print(f'histogram({e!r},{kw}):')
         print(h.to_text())
         show(h)
-    h = ihist(ex,'ekin/MeV',display_by='mod(fileidx,10)',bins=3)
+    h = ihist(ex,'ekin/MeV;display_by=mod(fileidx,10);bins=3')
     print('split in at most 8 curves:', list(h.contents), h.colors)
-    for e, kw in ( ( 'wavelength;bins=3', {} ), ( 'wavelength;bins=3', { 'pick' : 'pdgcode == neutron' } ),
-                   ( 'wavelength;display_by=pdgcode;bins=3', {} ), ( 'round(1000*wavelength/Aa);bar=auto', { 'pick' : 'ekin > 1GeV' } ) ):
+    for e, kw in ( ( 'wavelength;bins=3', {} ), ( 'wavelength;bins=3', { 'edit' : 'pdgcode == neutron' } ),
+                   ( 'wavelength;display_by=pdgcode;bins=3', {} ), ( 'round(1000*wavelength/Aa);bar=auto', { 'edit' : 'ekin > 1GeV' } ) ):
         h = ihist(ex,e,**kw)
         print(f'histogram({e!r},{kw}): label {h.label!r}, contents {[ float(np.sum(c)) for c in h.contents.values() ]}')
-    h = ihist2d(ex,'wavelength','x',bins=2)
+    h = ihist(ex,'wavelength : x;bins=2;logx=0')
     print('histogram2d(wavelength,x):', h.xlabel, '|', h.ylabel, '|', h.contents.sum())
     for e, kw in ( ( 'x;bar=auto', {} ), ( 'pdgcode;bar=1', {} ), ( 'pdgcode;bar=on', {} ),
                    ( 'pdgcode;bar=auto;logx=1', {} ), ( 'pdgcode;bar=auto;display_by=pdgcode', {} ),
                    ( 'x:y;bar=auto', {} ), ( 'ekin/MeV;groups=3', {} ),
-                   ( 'pdgcode', { 'bar' : 1 } ), ( 'pdgcode', { 'bar' : 'auto' } ),
-                   ( 'pdgcode;bar=auto', { 'bar' : 4 } ), ( 'pdgcode', { 'bar' : True, 'logx' : True } ),
+                   ( 'pdgcode;bar;logx', {} ),
                    ( 'ekin/MeV;bar=auto', {} ), ( 'round(x);bar=auto', {} ),
                    ( 'round(1e300*x/cm);bar=auto', {} ) ):
         try:
@@ -458,23 +458,29 @@ def test_3d():
     #3D plots of a sample of the particles (the same for the same particles):
     from mcpldev._plotbackend_test import describe
     ex = str(example_file)
-    h = ihist(ex,'x : y : z;points=100;display_by=single')
+    h = ihist(ex,'x : y : z;maxpoints=100;display_by=single')
     print('3D:', type(h).__name__, { k : v.shape for k, v in h.groups.items() }, h.labels,
           h.nparticles)
-    same = ihist(ex,'x : y : z;points=100;display_by=single')
+    same = ihist(ex,'x : y : z;maxpoints=100;display_by=single')
     print('same sample:', np.array_equal(h.groups[None],same.groups[None]))
-    h = ihist(ex,'ux : uy : uz;display_by=mod(fileidx,10)',pick='ekin > 1keV')
+    h = ihist(ex,'ux : uy : uz;display_by=mod(fileidx,10)',edit='ekin > 1keV')
     print('split:', { k : len(v) for k, v in h.groups.items() }, h.colors)
     print(describe([ hist_figure(mcpl,h) ]))
     print(h.to_text().splitlines()[:4])
-    h = ihist(ex,'x : y : z;unweighted;points=5000;display_by=single')
+    h = ihist(ex,'x : y : z;unweighted;maxpoints=5000;display_by=single')
     print('more points than particles:', len(h.groups[None]), 'of', h.nparticles)
+    #(3D plots can only be shown in GUI windows, and lethargy needs a logarithmic x axis):
+    tool('-t','-H','x : y : z',ex)
+    tool('-H','x : y : z','-o','plot3d.txt',ex)
+    tool('-t','-H','ekin;lethargy;logx=0',ex)
 
 def test_logz():
-    #The colour scale of 2D histograms is logarithmic unless logz=0, which
-    #makes another plot (logz and logz=1 make the same as without logz):
+    #The colour scale of 2D histograms is logarithmic with logz=1, linear with
+    #logz=0, and by default (logz=auto) logarithmic if the contents span more
+    #than two decades:
     ex = str(example_file)
-    for text in ( 'x : y', 'x : y;logz', 'x : y;logz=0' ):
+    for text in ( 'x : y', 'x : y;logz', 'x : y;logz=0', 'x : y;logz=auto', 'x : y;bins=2',
+                  'ekin : x' ):
         h = ihist(ex,text)
         print(f'{text!r}: logz {h.logz}, panel {hist_panel(mcpl,h).items[0].logz}')
     for bad in ( 'x;logz=0', 'x : y : z;logz', 'x : y;logz=2' ):
@@ -492,33 +498,69 @@ def test_equal():
         h = ihist(ex,text)
         print(f'{text!r}: aspect {h.aspect} ({h.xunit}, {h.yunit}), panel {hist_panel(mcpl,h).aspect}')
     print(describe([ hist_figure(mcpl,ihist(ex,'x : y;equal')) ]).splitlines()[1])
-    for bad in ( 'x : ekin;equal', 'x;equal', 'x : y : z;equal' ):
+    #(3D plots: the same unit on all axes, from all values):
+    for text in ( 'x : y : z;equal', 'x : y : 1000*z;equal', 'x : y : 1000*z' ):
+        h = ihist(ex,text)
+        print(f'{text!r}: units {h.units}, equal {h.equal}, panel aspect {hist_panel(mcpl,h).aspect}')
+    #(with equal scales, the axes are linear by default, also for values
+    #spanning many decades):
+    p = hist_panel(mcpl,ihist(ex,'ekin : ekin;equal'))
+    print(f"'ekin : ekin;equal': logx {p.logx}, logy {p.logy}")
+    for bad in ( 'x : ekin;equal', 'x;equal', 'x : y : ekin;equal', 'ekin : ekin;equal;logy' ):
         try:
             ihist(ex,bad)
         except mcpl.MCPLError as e:
             print(f'{bad!r}: {e}')
 
-def test_only():
-    #The option only uses only the particles of a condition (on top of the
-    #pick), the same as picking them, in all kinds of histograms:
+def test_option_kinds():
+    #Which options can be used for which kinds of plots (with any value, also
+    #values which turn them off):
+    import importlib
+    parse = importlib.import_module(f'{mcpl.__name__}._histstring')._parse_hist
+    kinds = { '1D' : 'x/cm', 'bars' : 'pdgcode;bar=3', '2D' : 'x/cm : y/cm',
+              '3D' : 'x/cm : y/cm : z/cm' }
+    for option in ( 'bins=5', 'range=0:1', 'xrange=0:1', 'yrange=0:1', 'logx=0', 'logy=0',
+                    'logz=0', 'lethargy=0', 'display_by=single', 'bar=0', 'unweighted=0',
+                    'print=0', 'maxpoints=10', 'equal=0', 'display_edit=x > 0cm' ):
+        ok = []
+        for kind, text in kinds.items():
+            if kind == 'bars' and option.startswith('bar='):
+                ok.append(kind)#(the option bar is what makes bar charts)
+                continue
+            try:
+                parse(f'{text};{option}')
+                ok.append(kind)
+            except mcpl.MCPLError:
+                pass
+        print(f'{option}: {", ".join(ok)}')
+    try:
+        parse('x/cm : y/cm : z/cm;logy=0')
+    except mcpl.MCPLError as e:
+        print(e)
+
+def test_display_edit():
+    #The option display_edit edits the particles of a plot (after the edit of
+    #the file), the same as editing them, in all kinds of histograms:
     import numpy as np
     ex = str(example_file)
     def contents( h ):
         c = h.contents
         return ( np.concatenate([ np.ravel(v) for v in c.values() ])
                  if isinstance(c,collections.abc.Mapping) else np.ravel(c) )
-    for text, cond, pick in ( ( 'ekin/MeV;bins=20', 'ekin < 1MeV', None ),
+    for text, cond, edit in ( ( 'ekin/MeV;bins=20', 'ekin < 1MeV', None ),
                               ( 'x/cm : y/cm;bins=8', 'pdgcode == neutron', None ),
                               ( 'pdgcode;bar', 'ekin > 1MeV', None ),
                               ( 'ekin/MeV;bins=20;display_by=pdgcode', 'ekin < 1MeV', 'x > 0' ),
-                              ( 'x : y : z;points=50', 'ekin < 1MeV', None ) ):
-        h = ihist(ex,f'{text};display_only={cond}',pick = pick)
-        both = cond if pick is None else f'({pick}) and ({cond})'
-        ref = ihist(ex,text,pick = both)
+                              ( 'x : y : z;maxpoints=50', 'ekin < 1MeV', None ),
+                              ( 'x/cm;bins=10', 'rotate_z(90deg); x > 0cm', 'ekin < 1MeV' ) ):
+        h = ihist(ex,f'{text};display_edit={cond}',edit = edit)
+        both = cond if edit is None else f'{edit}; {cond}'
+        ref = ihist(ex,text,edit = both)
         same = ( h.nparticles == ref.nparticles if hasattr(h,'nparticles')
                  else np.array_equal(contents(h),contents(ref)) )
-        print(f'{text};display_only={cond} (pick {pick}): as picking them: {same} | title {h.title!r}')
-    for bad in ( 'x;display_only', 'x;display_only=r = x', 'x;display_only=foo > 1', 'x;display_only=1cm' ):
+        print(f'{text};display_edit={cond} (edit {edit}): as editing them: {same} | title {h.title!r}')
+    for bad in ( 'x;display_edit', 'x;display_edit=r = x', 'x;display_edit=foo > 1',
+                 'x;display_edit=1cm', 'x;display_edit=x > 0cm;logy' ):
         try:
             ihist(ex,bad)
         except mcpl.MCPLError as e:
@@ -526,7 +568,8 @@ def test_only():
 
 #(the plots are described by the test backend):
 with _forced_backend('test'):
-    test_only()
+    test_display_edit()
+    test_option_kinds()
     test_logz()
     test_equal()
     test_3d()

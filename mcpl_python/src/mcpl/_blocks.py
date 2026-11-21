@@ -256,7 +256,7 @@ class MCPLParticleBlock:
     @property
     def fileidx(self):
         """Array with the positions in the file of the particles in the block
-        (counting from 0), also for blocks with picked particles."""
+        (counting from 0), also for blocks of edited particles."""
         if self._indices is not None:
             return self._indices
         return np.arange(self._offset,self._offset+len(self._data),dtype=np.int64)
@@ -510,6 +510,10 @@ def _concat_blocks(blocks):
     res = MCPLParticleBlock(*blocks[0]._ctor_args)
     res._set_data(np.concatenate([ b._data for b in blocks ]),9223372036854775807)
     res._indices = np.concatenate([ b.fileidx for b in blocks ])
+    edits = getattr(blocks[0],'_edits',None)
+    if edits:
+        res = _EditedParticleBlock(res,{ k : np.concatenate([ b._edits[k] for b in blocks ])
+                                         for k in edits })
     return res
 
 class _UserdataView:
@@ -523,8 +527,9 @@ class _UserdataView:
         return getattr(self._block,name)
 
 class _ArrayBlock:
-    def __init__(self, cols, n, defaults, userdata = None, udlayout = None):
+    def __init__(self, cols, n, defaults, userdata = None, udlayout = None, fileidx = None):
         self._n = n
+        self._fileidx = fileidx
         self.userdata = userdata
         self._udinfo = None if udlayout is None else ( udlayout, None )
         for f in _block_fields:
@@ -536,7 +541,9 @@ class _ArrayBlock:
         return self._n
     @property
     def fileidx(self):
-        raise MCPLError('fileidx can only be used for particles read from files')
+        if self._fileidx is None:
+            raise MCPLError('fileidx can only be used for particles read from files')
+        return self._fileidx
     @property
     def wavelength(self):
         from ._physics import wavelength_checked
@@ -577,9 +584,10 @@ def _nonfinite_masks( b, check_polarisation = True, check_weight = True ):
         if mask.any():
             res[name] = mask
     add('position',b.x,b.y,b.z)
-    if type(b) is MCPLParticleBlock and len(b):
+    if ( isinstance(b,MCPLParticleBlock) and len(b)
+         and not {'ux','uy','uz'}.intersection(getattr(b,'_edits',())) ):
         #Only unpack directions which might be non-finite (packed values
-        #can be infinite for valid directions):
+        #can be infinite for valid directions), unless they are edited:
         mask = np.zeros(len(b),dtype=bool)
         cand = ~( np.isfinite(b._data['uve1']) & np.isfinite(b._data['uve2']) )
         if cand.any():

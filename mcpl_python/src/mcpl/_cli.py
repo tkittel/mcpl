@@ -114,6 +114,10 @@ Histogram (-H, --hist HIST):
 Extract (-x, --extract FILE OUT.mcpl.gz):
   --no-comment     Do not add comments to the header of OUT about how the
                    particles were extracted.
+  --code=LANG      Instead of extracting, print a program in C (LANG c) or C++
+                   (LANG cpp) which does the same for files like FILE (with its
+                   userdata layout and stat:sum entries), taking the input and
+                   output files as arguments.
   With -s or -l, the stat:sum values are scaled to the fraction of the file
   used.
 
@@ -211,7 +215,7 @@ _flag_opts = { '--stats' : '-S', '--extract' : '-x', '--merge' : '-m',
                '--terminal' : '-t' }
 #Options which take a value, by long name (with short name, if any):
 _value_opts = { '--edit' : '-e', '--hist' : '-H', '--output' : '-o',
-                '--color' : None }
+                '--color' : None, '--code' : None }
 #Options of earlier versions, which are removed:
 _removed_opts = {
     '--pdf' : 'use -H HIST -o FILE.pdf',
@@ -376,6 +380,15 @@ def _app_mcpltool(progname,args):
         _bad("--color can not be used with -o (plots are saved without colours)")
     opt_nocomment = '--no-comment' in flags
     allowed('--no-comment',('--extract',),opt_nocomment)
+    allowed('--code',('--extract',),'--code' in values)
+    if values.get('--code','c') not in ('c','cpp'):
+        _bad("--code must be c or cpp")
+    if '--code' in values:
+        others = [ o for o, given in ( ( '-d', '--dry-run' in flags ),
+                                       ( '--allow-overwrite', '--allow-overwrite' in flags ) )
+                   if given ]
+        if others:
+            _bad(f"--code can not be used with {others[0]} (it writes no files)")
     allowed('--inplace',('--merge',),'--inplace' in flags)
     allowed('--keepuserflags',('--forcemerge',),'--keepuserflags' in flags)
     opt_allow_overwrite = '--allow-overwrite' in flags
@@ -428,6 +441,14 @@ def _app_mcpltool(progname,args):
                         '--keepuserflags' in flags,opt_dryrun,
                         allow_overwrite = opt_allow_overwrite)
         _mcpltool_dryrun_note(opt_dryrun)
+        sys.exit(0)
+
+    if mode == '--extract' and '--code' in values:
+        from ._extract import _mcpltool_code
+        if len(filelist) != 1:
+            _bad("must specify one input file (and no output file) with --code")
+        _check_inputs(filelist)
+        _mcpltool_code(filelist[0],values['--code'],opt_limit,opt_skip,edit,opt_nocomment)
         sys.exit(0)
 
     if mode == '--extract':

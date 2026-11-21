@@ -280,6 +280,22 @@ def _quantity_functions( coords ):
         res[name] = fct
     return res
 
+def _edit_code( lang, edit, layout = None, **kwargs ):
+    edit = _as_edit(edit)
+    if edit is not None and layout:
+        #(the checks which need the userdata layout, as when the edit is
+        #used on the particles of such files):
+        from ._blocks import _ArrayBlock
+        from ._numpy import np
+        from ._userdata import userdata_dtype
+        edit._apply(_ArrayBlock({},0,{},np.zeros(0,dtype = userdata_dtype(layout)),layout,
+                                fileidx = np.zeros(0,dtype = np.int64)))
+    if lang == 'c':
+        from ._expr_ast2c import _expr_ast2c as generate
+    else:
+        from ._expr_ast2cpp import _expr_ast2cpp as generate
+    return generate(None if edit is None else edit._tree,layout,**kwargs)
+
 def _as_expression( cls, expr ):
     return cls(expr) if isinstance(expr,str) else expr
 

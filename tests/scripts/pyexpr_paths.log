@@ -1,0 +1,54 @@
+Expressions:
+  x^ux > 0cm: MCPLError: Values with units can only be raised to constant powers, in expression "x^ux > 0cm"
+  r = 1cm; x > 0cm; y = r: 65 particles, all y == 1.0: True
+  k = 3; x > 0cm; userflags = k: 65 particles, all userflags == 3: True
+  r = (1cm,2cm,5cm); x > 0cm; pos = r: 65 particles, all z == 5.0: True
+  inactive(x > 0cm) and (y > 0cm): MCPLError: Unknown function "inactive", in expression "inactive(x > 0cm) and (y > 0cm)" (the functions are: abs, acos, angle, asin, atan, atan2, ceil, clamp, cos, cross, dot, exp, floor, hypot, log, log10, max, min, mod, round, sin, sqrt, tan, through_box, through_sphere)
+Filters depending on fileidx:
+  r = fileidx; x += 1cm; r > 3: True
+  z = fileidx*1cm; swap(x,y); x > 0cm: False
+  x = fileidx*1cm; y = fileidx*1cm; swap(x,y); x > 0cm: True
+  x = fileidx*1cm; y = 2cm*fileidx; swap(x,y); z > 0cm: False
+Integers with units:
+  userdata.n > 0cm: [1, 2]
+  mod(userdata.n,2) == 0: MCPLError: mod(a,b) requires integers without units (like userflags or pdgcode), in expression "mod(userdata.n,2) == 0"
+  mod(userdata.n/cm,2) == 0: MCPLError: mod(a,b) requires integers without units (like userflags or pdgcode), in expression "mod(userdata.n/cm,2) == 0"
+Canonical forms of numbers:
+  (x-76878.41995896799mm)/cm
+  random numbers with 17 digits: 1130 keep their unit, 1870 get another; 0 WRONG
+Histogram strings:
+  x;maxpoints=0: MCPLError: Histogram option "maxpoints" can only be used for 3D plots, in "x;maxpoints=0"
+  x:y:z;maxpoints=abc: MCPLError: Histogram option "maxpoints" must be a positive integer (not "abc"), in "x:y:z;maxpoints=abc"
+  x:y:z;maxpoints=0: MCPLError: Histogram option "maxpoints" must be a positive integer (not "0"), in "x:y:z;maxpoints=0"
+  x;;bins=10: x;bins=10
+  x;display_by=pdgcode: x
+  x;display_by=userflags: x;display_by=userflags
+Histograms:
+  userdata.len:userdata.len;equal: Hist2D
+  userdata.len:userdata.e;equal: MCPLError: Equal scales of the axes (the histogram option "equal") need expressions with the same units, not length and energy (of userdata.len and userdata.e)
+  userflags;bar, edit userflags < 1000: 1000 values
+  userflags;bar, edit None: MCPLError: Bar chart of "userflags" has too many different values (more than 1000)
+  x with at most 10 bins: 10 bins shown
+  x:userflags with at most (10, 10) bins: (10, 10) bins shown
+Edits of userflags and polarisation of files (not) storing them:
+  userflags=7 without them: MCPLError: The userflags can not be changed in files without userflags
+  userflags=7 with them: userflags 7, polx 0.0, ekin 1.0
+  polx=0.5 without them: MCPLError: The polarisation can not be changed in files without polarisation
+  polx=0.5 with them: userflags 0, polx 0.5, ekin 1.0
+  ekin=2MeV without them: userflags 0, polx 0.0, ekin 2.0
+  ekin=2MeV with them: userflags 0, polx 0.0, ekin 2.0
+stat:sum values of the particles used, and limits:
+  stat:sum:BLA : 5 (whole file), n/a (particles used)
+  stat:sum:some_stat_key : 1.23456789123457e-201 (whole file), n/a (particles used)
+  limit=inf: MCPLError: limit must be a number of particles (not inf)
+  limit=nan: MCPLError: limit must be a number of particles (not nan)
+  limit=-1: MCPLError: limit must be a number of particles (not -1)
+Code of edits checked against the userdata layout of the file:
+  userdata.len > 1cm: 39 lines of C
+  userdata.len > 1: MCPLError: Incompatible units in comparison: length and value without units (add units, e.g. 2cm), in expression "userdata.len > 1"
+  userdata.e // 2 > 0: MCPLError: The operator // can only be used with integers (/ divides as floating point numbers), in expression "userdata.e // 2 > 0"
+  x = userdata.e: MCPLError: Can not assign an energy to x, which is a length, in expression "x = userdata.e"
+Overflow in functions (an error, without warnings of numpy):
+  exp(x/cm*1000): MCPLError: exp(..) gives NaN or infinite values, in expression "exp(x/cm*1000) > 1"
+  hypot(x*1e200,y*1e200): MCPLError: hypot(..) gives NaN or infinite values, in expression "hypot(x*1e200,y*1e200) > 1cm"
+  abs(pos*1e160): MCPLError: abs(..) gives NaN or infinite values, in expression "abs(pos*1e160) > 1cm"

@@ -64,6 +64,17 @@ def _extraction_comment( skip, limit, edit ):
     opts = _range_options(skip,limit,None if edit is None else edit.expression)
     return 'mcpltool: extracted particles' + ( ' with ' + ' '.join(opts) if opts else '' )
 
+def _mcpltool_code(filename, lang, limit, skip, edit, preventcomment):
+    with MCPLFile(filename,skip=skip,limit=limit,edit=edit) as f:
+        layout, ( scale, reason ) = f.userdata_layout, f._stat_sum_scale
+        skip, limit = f._skip, f._limit
+    from ._expressions import _edit_code
+    print(_edit_code(lang,edit,layout,skip = skip,limit = limit,
+                     statsums = ( None if scale is None else 'unavailable'
+                                  if reason == 'fileidx' else 'scaled' ),
+                     comment = None if preventcomment else _extraction_comment(skip,limit,edit)),
+          end='')
+
 def _mcpltool_extract(infn, outfn, limit, skip, edit, preventcomment,
                       dry_run, allow_overwrite = False):
     from ._writer import _check_merge_output

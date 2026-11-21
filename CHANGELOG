@@ -18,8 +18,9 @@ v2.2.9  (work in progress)
       * Edit expressions filter and change particles, e.g. "pdgcode ==
         neutron; rotate_z(90deg); z += 1cm; ekin < 1MeV", with units,
         vectors, rotations, through_sphere and through_box, and userdata
-        fields. Available as ParticleEdit and edit= in Python, and -e in
-        mcpltool.
+        fields. Available as ParticleEdit and edit= in Python, -e in
+        mcpltool, and as generated C or C++ programs (mcpltool -x --code=c
+        or --code=cpp).
       * Histograms of expressions: mcpl.histogram(FILE,HIST) in Python and
         mcpltool -H HIST, shown with matplotlib, as text in the terminal (in
         colour), or saved as .pdf, .png, .svg, or .txt, also 2D histograms,
@@ -72,9 +73,9 @@ v2.2.9  (work in progress)
       * mcpltool: -x extracts (was -e), -e EDIT edits (replacing -p; the old
         forms give errors saying what to use), -H HIST for histograms (-t
         shows them in the terminal; -t meant --text in 2.2.x),
-        --no-comment, --dry-run, --allow-overwrite, --create-examples, and
-        --color. --pdf and --gui are removed. Errors go to standard error, in
-        the usual form of command-line tools.
+        --code=c|cpp, --no-comment, --dry-run, --allow-overwrite,
+        --create-examples, and --color. --pdf and --gui are removed. Errors
+        go to standard error, in the usual form of command-line tools.
       * The comment of extracted files describes the extraction (so files
         extracted in the same way can be merged).
       * ssw2mcpl and phits2mcpl: -n (--nogzip) is removed, since the name of

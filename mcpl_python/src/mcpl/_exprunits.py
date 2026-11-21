@@ -24,6 +24,8 @@
 
 __all__ = []
 
+import decimal
+import functools
 import math
 
 #Dimensions (length,energy,time,temperature) and units of quantities in
@@ -31,6 +33,10 @@ import math
 #wavelengths, and temperatures (of userdata) in K:
 _dim_none = (0,0,0,0)
 _dim_L, _dim_E, _dim_T, _dim_K = (1,0,0,0), (0,1,0,0), (0,0,1,0), (0,0,0,1)
+#The base dimensions, with their units in MCPL and in SI:
+_base_dims = ( _dim_L, _dim_E, _dim_T, _dim_K )
+_base_units_mcpl = ( 'cm', 'MeV', 'ms', 'K' )
+_base_units_si = ( 'm', 'eV', 's', 'K' )
 #(the dimension of fields of the userdata when expressions are checked
 #without a file, which have units only in the layouts of files: everything
 #computed from them has unknown units, which are never refused):
@@ -45,3 +51,38 @@ _expr_units = { 'meV' : (1e-9,_dim_E), 'eV' : (1e-6,_dim_E),
                 'cm' : (1.0,_dim_L), 'm' : (100.0,_dim_L),
                 'km' : (1e5,_dim_L), 'K' : (1.0,_dim_K),
                 'deg' : (math.pi/180,None), 'rad' : (1.0,None) }
+
+def _decimal_exponent( size ):
+    d = decimal.Decimal(repr(size))
+    n = d.adjusted()
+    return n if d == decimal.Decimal(1).scaleb(n) else None
+
+#The units which are powers of ten of the units of MCPL, with their exponents
+#(all but deg):
+_unit_exponents = { u : n for u, ( size, _ ) in _expr_units.items()
+                    if ( n := _decimal_exponent(size) ) is not None }
+
+@functools.lru_cache
+def _unit_size( unit, power = 1 ):
+    #Whole powers of ten are exact (mm^2 is 0.01, not 0.1^2):
+    n = _unit_exponents.get(unit)
+    if n is not None and float(n * power).is_integer():
+        return float(f'1e{int(n * power)}')
+    return _expr_units[unit][0] ** power
+
+def _quantity_value( number, unit, power = 1 ):
+    #Exact for units which are whole powers of ten (5000eV and 5keV are the
+    #same, and 0.1keV is the nearest double to 0.0001):
+    #(cached by the text of the number, which also tells -0.0 from 0.0, as
+    #constants are evaluated for each block of particles):
+    return _quantity_value_of(repr(number),unit,power)
+
+@functools.lru_cache
+def _quantity_value_of( text, unit, power ):
+    n = _unit_exponents.get(unit)
+    if n is None or not float(n * power).is_integer() or not math.isfinite(float(text)):
+        return float(text) * _unit_size(unit,power)
+    d = decimal.Decimal(text)
+    with decimal.localcontext() as ctx:
+        ctx.prec = len(d.as_tuple().digits)#(so scaleb is exact)
+        return float(d.scaleb(int(n * power)))
